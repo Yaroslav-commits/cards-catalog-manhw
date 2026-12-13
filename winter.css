@@ -1,0 +1,229 @@
+/* =====================================================================
+   ❄ НОВОГОДНЕЕ ОФОРМЛЕНИЕ — стили (логика и музыка — winter.js)
+
+   КАК УБРАТЬ: в index.html удалить блок из двух строк, помеченный ❄
+   (winter.css + winter.js), и сами файлы. Больше в проекте под зиму
+   ничего не менялось.
+
+   Все правила тут работают только при html.wn-on — этот класс ставит
+   winter.js. Поэтому, даже если удалить один winter.js, стили сами
+   «уснут» и ничего не сломают.
+
+   Что внутри:
+   1. Зимний фон (северное сияние вместо фиолетовой туманности)
+   2. Новогодняя заставка
+   3. Гирлянда сверху экрана
+   4. Снежные шапки на карточках и снег на панели навигации
+   5. Шапка Деда Мороза на кнопке «Главная»
+   6. Переключатели «Новогодняя музыка» и «Снегопад» на главной
+   7. Лёгкая графика / меньше движения
+   Сам снегопад рисуется на <canvas> из winter.js.
+   ===================================================================== */
+
+/* ---------------- 1. ЗИМНИЙ ФОН ---------------- */
+html.wn-on .app-backdrop {
+    background:
+        radial-gradient(120% 55% at 50% -12%, rgba(56, 189, 248, 0.15), transparent 62%),
+        radial-gradient(70% 38% at 10% 0%, rgba(45, 212, 191, 0.10), transparent 70%),
+        radial-gradient(60% 40% at 92% 6%, rgba(139, 92, 246, 0.14), transparent 70%),
+        radial-gradient(circle at 85% 82%, rgba(6, 182, 212, 0.08), transparent 32%),
+        radial-gradient(110% 32% at 50% 108%, rgba(186, 230, 253, 0.09), transparent 70%),
+        linear-gradient(180deg, #070a17 0%, #090b19 55%, #0b0d1d 100%);
+}
+/* Лист при перелистывании вкладок — в цвет нового фона */
+html.wn-on .tab-content.page-leaving {
+    background-color: #080b18 !important;
+    background-image:
+        radial-gradient(120% 55% at 50% -12%, rgba(56, 189, 248, 0.13), transparent 62%),
+        radial-gradient(60% 40% at 92% 6%, rgba(139, 92, 246, 0.12), transparent 70%) !important;
+}
+
+/* ---------------- 2. ЗАСТАВКА ---------------- */
+html.wn-on .splash-screen {
+    flex-direction: column;
+    gap: 18px;
+    background:
+        radial-gradient(70% 45% at 50% 42%, rgba(56, 189, 248, 0.14), transparent 70%),
+        radial-gradient(60% 40% at 50% 100%, rgba(186, 230, 253, 0.08), transparent 70%),
+        #06070f;
+}
+html.wn-on .splash-screen::before {
+    content: '';
+    width: 58px;
+    height: 58px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E %3Cg stroke='%23e0f2fe' stroke-width='4' stroke-linecap='round' fill='none'%3E %3Cg id='a'%3E%3Cpath d='M0 0 V-44'/%3E%3Cpath d='M0 -18 L-10 -28 M0 -18 L10 -28'/%3E%3Cpath d='M0 -32 L-7 -39 M0 -32 L7 -39'/%3E%3C/g%3E %3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3Cuse href='%23a' transform='rotate(180)'/%3E%3Cuse href='%23a' transform='rotate(240)'/%3E%3Cuse href='%23a' transform='rotate(300)'/%3E %3C/g%3E%3Ccircle r='6' fill='%23e0f2fe'/%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 0 12px rgba(125, 211, 252, 0.8));
+    animation: wnSpin 9s linear infinite;
+}
+html.wn-on .splash-screen::after {
+    /* Текст ставит winter.js: «С наступающим 2027!» / «С Новым 2027 годом!» */
+    content: var(--wn-greet, "С Новым годом!");
+    font-family: 'Unbounded', 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #bae6fd;
+    text-shadow: 0 0 14px rgba(125, 211, 252, 0.6);
+    opacity: 0;
+    animation: wnFadeUp 0.8s 0.25s ease-out forwards;
+}
+@keyframes wnSpin { to { transform: rotate(360deg); } }
+@keyframes wnFadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---------------- 3. ГИРЛЯНДА ----------------
+   Висит под кнопками Telegram, над содержимым вкладок, но под окнами
+   и полноэкранными разделами (у них z-index больше). Клики не ловит. */
+.wn-garland {
+    position: fixed;
+    top: calc(var(--app-top, 0px) - 3px);
+    left: 0;
+    right: 0;
+    height: 34px;
+    z-index: 495;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
+}
+/* Провод: «провисы» по 56px */
+.wn-garland::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 16px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='16'%3E%3Cpath d='M0 3 Q28 19 56 3' fill='none' stroke='%235d6f66' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x 0 0 / 56px 16px;
+}
+/* Лампочка висит в самой нижней точке провиса */
+.wn-bulb {
+    position: absolute;
+    top: 10px;
+    left: calc(23px + var(--i, 0) * 56px);
+    width: 10px;
+    height: 14px;
+    border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%;
+    background: radial-gradient(circle at 36% 34%, #fff 0 10%, var(--c) 48%, var(--cd) 100%);
+    box-shadow: 0 0 6px 1px var(--c), 0 0 16px 4px var(--cg);
+    transform-origin: 50% -3px;
+    transform: rotate(var(--r, 0deg));
+    animation: wnBlink var(--t, 2.8s) ease-in-out var(--d, 0s) infinite;
+}
+/* Цоколь */
+.wn-bulb::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: -3px;
+    width: 6px;
+    height: 4px;
+    border-radius: 1.5px;
+    background: linear-gradient(#7d8f86, #39463f);
+}
+.wn-bulb:nth-child(5n+1) { --c: #ff5a6a; --cd: #b3122a; --cg: rgba(255, 90, 106, 0.5); }
+.wn-bulb:nth-child(5n+2) { --c: #ffd166; --cd: #c98a00; --cg: rgba(255, 209, 102, 0.5); }
+.wn-bulb:nth-child(5n+3) { --c: #45e08f; --cd: #128a48; --cg: rgba(69, 224, 143, 0.45); }
+.wn-bulb:nth-child(5n+4) { --c: #62cdff; --cd: #1769b3; --cg: rgba(98, 205, 255, 0.5); }
+.wn-bulb:nth-child(5n+5) { --c: #cf8cff; --cd: #7b2cbf; --cg: rgba(207, 140, 255, 0.5); }
+@keyframes wnBlink {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.32; }
+}
+
+/* ---------------- 4. СНЕГ НА КАРТОЧКАХ ----------------
+   Снежная кромка с сосульками внутри верхнего края. Свободные псевдоэлементы
+   (::before / ::after) выбраны так, чтобы не задеть существующие эффекты. */
+html.wn-on .section-hero::after,
+html.wn-on .lb-hero::after,
+html.wn-on .es-hero::before,
+html.wn-on .profile-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='22' viewBox='0 0 160 22'%3E %3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='1' stop-color='%23d9ebff'/%3E%3C/linearGradient%3E %3ClinearGradient id='i' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23e0f2fe' stop-opacity='.95'/%3E%3Cstop offset='1' stop-color='%23bae6fd' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E %3Cpath d='M21 9 L24.5 20 L28 9 Z M60 10 L62.5 16.5 L65 10 Z M97 10 L101 21.5 L105 10 Z M135 9 L137.5 15.5 L140 9 Z' fill='url(%23i)'/%3E %3Cpath d='M0 0 H160 V11.5 C150 14.5 140 12.5 130 13.5 C118 15.5 108 11.5 96 13 C84 14.5 74 16.5 62 14 C52 12 44 14.5 34 14 C22 13.5 14 10.5 0 11.5 Z' fill='%2393c5fd' fill-opacity='.35'/%3E %3Cpath d='M0 0 H160 V9 C150 12 140 10 130 11 C118 13 108 9 96 10.5 C84 12 74 14 62 11.5 C52 9.5 44 12 34 11.5 C22 11 14 8 0 9 Z' fill='url(%23s)'/%3E %3Cpath d='M0 2.2 H160' stroke='%23ffffff' stroke-opacity='.9' stroke-width='1.2'/%3E %3C/svg%3E") repeat-x 0 0 / 160px 22px;
+    opacity: 0.92;
+    pointer-events: none;
+    z-index: 1;
+}
+html.wn-on .lb-hero::after { z-index: 3; background-position: -52px 0; }
+html.wn-on .es-hero::before { z-index: 4; background-position: -96px 0; }
+html.wn-on .profile-card::before { z-index: 0; background-position: -24px 0; }
+
+/* Снег, лежащий на панели навигации */
+html.wn-on .bottom-nav::after {
+    content: '';
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    top: -8px;
+    height: 12px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='12' viewBox='0 0 180 12'%3E %3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.75' stop-color='%23e6f1ff'/%3E%3Cstop offset='1' stop-color='%23bcd9ff'/%3E%3C/linearGradient%3E%3C/defs%3E %3Cpath d='M0 12 V7 C12 4 22 4.5 32 6 C44 2 58 1.5 70 4.5 C82 7 92 3 106 3.5 C120 4 128 7 140 5.5 C152 3 166 2.5 180 7 V12 Z' fill='url(%23s)'/%3E %3C/svg%3E") repeat-x 0 100% / 180px 12px;
+    pointer-events: none;
+    z-index: 2;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+
+/* ---------------- 5. ШАПКА ДЕДА МОРОЗА НА «ГЛАВНОЙ» ---------------- */
+html.wn-on .bottom-nav .nav-center::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 19px;
+    height: 16px;
+    margin: -24px 0 0 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E %3Cdefs%3E%3ClinearGradient id='r' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff5a6a'/%3E%3Cstop offset='1' stop-color='%23c8102e'/%3E%3C/linearGradient%3E%3C/defs%3E %3Cpath d='M6 26 C7 15 13 6 22 4 C29 2.5 34 6 35 12 C33 9.5 30 9 28 11 C27 16 28 21 30 26 Z' fill='url(%23r)'/%3E %3Cpath d='M22 4.5 C25 4 27.5 5.5 28.5 8' stroke='%23ffffff' stroke-opacity='.35' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E %3Crect x='3' y='23' width='30' height='8' rx='4' fill='%23f8fafc'/%3E %3Crect x='3' y='23' width='30' height='3' rx='1.5' fill='%23ffffff'/%3E %3Ccircle cx='35' cy='13' r='4.2' fill='%23ffffff'/%3E %3C/svg%3E") center / contain no-repeat;
+    transform: rotate(14deg);
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Компьютер: панель сбоку — снег по её верхнему краю */
+@media (min-width: 900px) and (min-height: 520px) {
+    html.wn-on .bottom-nav::after {
+        left: 10px;
+        right: 10px;
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+                mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent);
+    }
+}
+/* Большой монитор: иконка в кнопке слева, шапка — за ней */
+@media (min-width: 1280px) and (min-height: 600px) {
+    html.wn-on .bottom-nav .nav-center::before { left: 30px; }
+}
+
+/* ---------------- 6. ПЕРЕКЛЮЧАТЕЛИ НА ГЛАВНОЙ ---------------- */
+.wn-toggle.on { border-color: rgba(125, 211, 252, 0.35); }
+.wn-toggle.on .snd-ico {
+    background: rgba(56, 189, 248, 0.16);
+    color: #bae6fd;
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+}
+.wn-toggle.on .mc-switch {
+    background: linear-gradient(135deg, #38bdf8, #a78bfa);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+}
+/* Пока музыка играет, нота слегка «качается» */
+.wn-toggle.playing .snd-ico svg { animation: wnSway 1.8s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes wnSway {
+    0%, 100% { transform: rotate(-7deg); }
+    50%      { transform: rotate(7deg) scale(1.06); }
+}
+
+/* ---------------- 7. ЛЁГКАЯ ГРАФИКА / МЕНЬШЕ ДВИЖЕНИЯ ----------------
+   Гирлянда горит ровно, без мигания. Снег в лёгком режиме реже и
+   рисуется с частотой 30 кадров — это настраивает winter.js. */
+html.perf-lite .wn-bulb,
+html.perf-lite .wn-toggle.playing .snd-ico svg { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+    .wn-bulb,
+    .wn-toggle.playing .snd-ico svg,
+    html.wn-on .splash-screen::before { animation: none; }
+}
