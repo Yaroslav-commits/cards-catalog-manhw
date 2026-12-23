@@ -435,11 +435,13 @@
         if (idEl) idEl.textContent = playerId();
         sheet.classList.add('open');
         haptic('light');
+        if (typeof manageBack === 'function') manageBack();
     }
 
     function closeSupport() {
         var sheet = $('supportSheet');
         if (sheet) sheet.classList.remove('open');
+        if (typeof manageBack === 'function') manageBack();
     }
 
     function contactSupport(topic) {

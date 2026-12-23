@@ -448,9 +448,9 @@
     .pass-line-fill { transition: none; }
 }
 :root {
-    --neb-crab: url('images/nebula-crab.jpg');
-    --neb-casa: url('images/nebula-casa.jpg');
-    --neb-msh:  url('images/nebula-msh.jpg');
+    --neb-crab: url('images/nebula-crab.webp');
+    --neb-casa: url('images/nebula-casa.webp');
+    --neb-msh:  url('images/nebula-msh.webp');
 }
 
 /* ── Туманность за всей вкладкой, под звёздами ──
@@ -586,6 +586,13 @@ html, body {
     overflow-x: hidden;
     max-width: 100%;
 }
+
+/* hidden сразу на html и body превращает body в отдельную область прокрутки,
+   и position: sticky внутри перестаёт липнуть («Твоё место» в топе, шапка
+   вселенной). clip режет лишнее так же, но прокрутку не трогает. */
+@supports (overflow: clip) {
+    body { overflow-x: clip; }
+}
 /* Нижний ряд из трёх кнопок */
 .triple-grid {
     display: grid;
@@ -615,3 +622,8 @@ html, body {
 
 .action-card:has(.ico-tier) { --tint: #fbbf24; }
 .ico-tier { color: #fbbf24; }
+
+/* На самых узких экранах «Ежедневный бонус» обрезался на последнем слове */
+@media (max-width: 365px) {
+    .action-card:not(.compact) .action-title { font-size: 13px; letter-spacing: -0.02em; }
+}

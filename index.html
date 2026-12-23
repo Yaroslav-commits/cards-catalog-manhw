@@ -11,16 +11,16 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="app-shell.js?v=3"></script>
     <script src="img-loader.js?v=1"></script>
-        <link rel="stylesheet" href="style.css?v=2">
-        <link rel="stylesheet" href="custom-select.css">
-        <link rel="stylesheet" href="shop.css">
-        <link rel="stylesheet" href="duel.css">
-        <link rel="stylesheet" href="menu.css">
-        <link rel="stylesheet" href="tier.css">
+        <link rel="stylesheet" href="style.css?v=3">
+        <link rel="stylesheet" href="custom-select.css?v=2">
+        <link rel="stylesheet" href="shop.css?v=2">
+        <link rel="stylesheet" href="duel.css?v=2">
+        <link rel="stylesheet" href="menu.css?v=2">
+        <link rel="stylesheet" href="tier.css?v=2">
         <link rel="stylesheet" href="workshop.css?v=9">
-        <link rel="stylesheet" href="upgrade.css?v=3">
+        <link rel="stylesheet" href="upgrade.css?v=4">
         <link rel="stylesheet" href="shop-elite.css?v=1">
-        <link rel="stylesheet" href="app-shell.css?v=2">
+        <link rel="stylesheet" href="app-shell.css?v=3">
         <link rel="stylesheet" href="summon-fx.css?v=1">
         <link rel="stylesheet" href="img-loader.css?v=1">
 
@@ -1102,7 +1102,7 @@
     </div>
 
     <div class="system-overlay-center" id="favSystemSheet">
-        <div class="system-window-center" style="display: flex; flex-direction: column; max-height: 85vh; padding-bottom: 0;">
+        <div class="system-window-center" style="display: flex; flex-direction: column; max-height: 85vh; padding-bottom: 16px;">
             
             <div class="sys-head" style="flex-shrink: 0; margin-bottom: 16px;">
                 <button class="sys-close" onclick="closeFavSystem()">✖</button>
@@ -1131,7 +1131,7 @@
             
             <div style="flex-shrink: 0; padding-top: 12px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.05);">
                 <button onclick="selectFavCard('none')" style="width: 100%; padding: 12px; background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s;">
-                    Снять карту со слота ❌
+                    Снять карту со слота
                 </button>
             </div>
 
@@ -1303,8 +1303,8 @@
                 </div>
                 <div class="pass-prog-info">
                     <div class="pass-prog-top-row">
-                        <span>Текущий прогресс (i)</span>
-                        <span>До следующего уровня</span>
+                        <span>Прогресс</span>
+                        <span>До уровня</span>
                     </div>
                     <div class="pass-prog-xp-row">
                         <div class="current" id="passXpText">2 450 <span>/ 3 000 XP</span></div>
@@ -1515,7 +1515,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
             </button>
             <div class="os-title-wrap">
-                <div class="os-title">Владельцы карты</div>
+                <div class="os-title">Владельцы</div>
                 <div class="os-sub" id="osCardName">Имя карты</div>
             </div>
             <div class="os-rarity-pill" id="osRarityPill">Редкость</div>
@@ -1671,13 +1671,14 @@
         <div class="ta-body" id="taBody"></div>
     </div>
 
-    <script src="script.js?v=10"></script>
+    <script src="card-art.js?v=1"></script>
+    <script src="script.js?v=11"></script>
 
-    <script src="custom-select.js"></script>
-    <script src="wheel.js"></script>
-    <script src="shop-elite.js?v=2"></script>
-    <script src="summon-fx.js?v=1"></script>
-    <script src="duel-ui.js"></script>
+    <script src="custom-select.js?v=2"></script>
+    <script src="wheel.js?v=2"></script>
+    <script src="shop-elite.js?v=3"></script>
+    <script src="summon-fx.js?v=2"></script>
+    <script src="duel-ui.js?v=2"></script>
 
     <script>
       CustomSelect.init('#rarityFilter, #seriesFilter, #sortFilter, #styleFilter, #favSortSelect');
@@ -1709,11 +1710,11 @@
         }
       })();
     </script>
-    <script src="tier.js"></script>
+    <script src="tier.js?v=2"></script>
 
     <!-- МАСТЕРСКАЯ -->
     <div class="ws-screen" id="wsScreen"></div>
-    <script src="workshop.js?v=12"></script>
+    <script src="workshop.js?v=13"></script>
 
 </body>
 </html>

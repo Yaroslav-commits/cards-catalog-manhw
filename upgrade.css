@@ -621,7 +621,7 @@
 }
 .os-owners-lbl { font-size: 10px; font-weight: 800; line-height: 1.35; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); }
 .os-owners-lbl span { text-transform: none; letter-spacing: 0; color: rgba(255, 255, 255, 0.78); font-size: 11px; }
-.os-rarity-line { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; color: var(--text-muted); }
+.os-rarity-line { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 10px; font-size: 12px; color: var(--text-muted); }
 .os-rarity-line b { font-weight: 900; }
 .os-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .os-bar-lbl { width: 18px; font-size: 13px; text-align: center; }
@@ -1204,7 +1204,8 @@
 /* Бейдж на карточке «Достижения» в главном меню */
 .ach-menu-card { position: relative; }
 .ach-menu-badge {
-    position: absolute; top: 4px; left: 36px; z-index: 2;
+    /* держимся за угол иконки: она по центру плитки любой ширины */
+    position: absolute; top: 8px; left: calc(50% + 10px); z-index: 2;
     min-width: 18px; height: 18px;
     padding: 0 5px;
     border-radius: 9px;
@@ -1314,6 +1315,20 @@
         rgba(10, 10, 18, 0.85) 97.5%,
         #0a0a12 100%) !important;
 }
+
+/* Фон игрок выбирает сам, он бывает и белым — под именем нужна подложка */
+.ps-user-info::before {
+    content: '';
+    position: absolute;
+    inset: -46px -14px;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(8, 8, 16, 0.82) 0%, rgba(8, 8, 16, 0.66) 60%, rgba(8, 8, 16, 0.2) 100%);
+    /* края растворяются, чтобы подложка не читалась прямоугольником */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 32%, #000 68%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 32%, #000 68%, transparent 100%);
+}
+.profile-screen .ps-box { background: rgba(10, 10, 18, 0.62); }
+.ps-user-texts { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
 
 /* ===================== 8. СКЕЛЕТОНЫ И ОБЩЕЕ ===================== */
 .sk-circle, .sk-line, .sk-square, .ps-ach-badge.sk {

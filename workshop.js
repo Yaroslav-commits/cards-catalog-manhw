@@ -903,9 +903,7 @@ function wsRenderHeroFan() {
     var cards = wsGuideExamples();
     if (!cards.length) return;   // каталог ещё грузится — попробуем при следующем входе
     el.innerHTML = cards.slice(0, 3).map(function (c, i) {
-        var src = 'images/' + c.file;
-        return '<img class="ws-fan-card f' + i + '" src="' + wsEsc(src) + '" alt="" loading="lazy" ' +
-            'onerror="this.onerror=null;this.src=\'' + wsEsc(src.replace(/\.jpe?g$/i, '.webp')) + '\'">';
+        return '<img class="ws-fan-card f' + i + '" ' + MCArt.attrs(c) + ' alt="" loading="lazy">';
     }).join('');
 }
 
@@ -950,11 +948,8 @@ var WS_GUIDE = [
     function () {
         var cards = wsGuideExamples();
         var imgs = cards.map(function (c) {
-            var src = 'images/' + c.file;
-            var fb = src.replace(/\.jpe?g$/i, '.webp');
             var r = wsRarityByName(c.rarity);
-            return '<div class="ws-g-ex" style="--c:' + r.color + '"><img src="' + wsEsc(src) + '" alt="' + wsEsc(c.name) +
-                '" onerror="this.onerror=null;this.src=\'' + wsEsc(fb) + '\'"></div>';
+            return '<div class="ws-g-ex" style="--c:' + r.color + '"><img ' + MCArt.attrs(c) + ' alt="' + wsEsc(c.name) + '"></div>';
         }).join('');
         return '<div class="ws-g-kicker">Шаг 4 · Идеальные примеры</div>' +
             '<div class="ws-g-title">✨ Вот к чему стремиться</div>' +

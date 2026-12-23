@@ -57,12 +57,6 @@
         if (n1 === 1) return f[0];
         return f[2];
     }
-    function previewSrc(file) {
-        return 'images/preview/' + String(file || '').replace(/\.[^.\/]+$/, '') + '.webp';
-    }
-    function fullSrc(file) {
-        return 'images/' + String(file || '').replace(/\.jpe?g$/i, '.webp');
-    }
 
     /* ---------------- Состояние ---------------- */
     var S = {
@@ -370,8 +364,8 @@
         S.attemptsLeft = info.attemptsLeft == null ? null : info.attemptsLeft;
         S.dataReady = true;
         el.head.textContent = S.cards.length + ' ' + plural(S.cards.length, ['карта', 'карты', 'карт']);
-        // Заранее качаем лёгкие превью, пока крутится портал
-        S.cards.forEach(function (c) { var im = new Image(); im.decoding = 'async'; im.src = previewSrc(c.file); });
+        // Заранее качаем арты, пока крутится портал
+        S.cards.forEach(function (c) { var im = new Image(); im.decoding = 'async'; im.src = MCArt.full(c); });
 
         if (S.mode === 'fast') { renderFast(); return; }
         escalate();
@@ -475,7 +469,7 @@
             '<div class="sx-card-in">' +
                 '<div class="sx-face sx-back" style="--back:url(\'images/' + T.back + '\')"></div>' +
                 '<div class="sx-face sx-front">' +
-                    '<img src="' + previewSrc(c.file) + '" data-fb="' + esc(fullSrc(c.file)) + '" alt="" decoding="async" onerror="mcImgFallback(this)">' +
+                    '<img ' + MCArt.attrs(c) + ' alt="" decoding="async">' +
                     tag +
                 '</div>' +
             '</div>' +
@@ -746,7 +740,7 @@
             '<div class="sx-spot-stage">' +
                 '<div class="sx-spot-rarity">' + T.name + '</div>' +
                 '<div class="sx-spot-card"><div class="sx-spot-tilt">' +
-                    '<img src="' + previewSrc(c.file) + '" data-fb="' + esc(fullSrc(c.file)) + '" alt="" onerror="mcImgFallback(this)">' +
+                    '<img ' + MCArt.attrs(c) + ' alt="">' +
                 '</div></div>' +
                 '<div class="sx-spot-name">' + esc(c.name) + '</div>' +
                 '<div class="sx-spot-sub">' + sub + '</div>' +
@@ -754,12 +748,6 @@
             '</div>';
         el.spot.classList.remove('closing');
         el.spot.classList.add('open');
-
-        // Пока игрок смотрит на превью, подгружаем оригинал в полном качестве
-        var img = el.spot.querySelector('img');
-        var hi = new Image();
-        hi.onload = function () { if (img.isConnected) img.src = hi.src; };
-        hi.src = fullSrc(c.file);
 
         if (t >= 4) {
             el.root.classList.remove('shake-l'); void el.root.offsetWidth; el.root.classList.add('shake-l');

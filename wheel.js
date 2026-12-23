@@ -274,6 +274,7 @@
             : 'Награда получена';
 
         overlay.classList.add('open');
+        if (typeof manageBack === 'function') manageBack();
 
         if (tg.HapticFeedback) {
             tg.HapticFeedback.notificationOccurred(prize.type === 'dia' ? 'success' : 'warning');
@@ -283,6 +284,7 @@
     function closePrize() {
         var overlay = document.getElementById('wheelPrizeOverlay');
         if (overlay) overlay.classList.remove('open');
+        if (typeof manageBack === 'function') manageBack();
     }
 
     /* ---------- Старт ---------- */

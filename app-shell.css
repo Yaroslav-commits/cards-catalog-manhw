@@ -349,6 +349,8 @@ html.perf-lite .lb-sparks { display: none !important; }
     }
 
     body { padding-bottom: 40px; }
+    /* Нижней панели здесь нет — «Твоё место» прижимаем к самому низу */
+    .lb-me { bottom: 20px; }
     #tab-collection { padding-bottom: 60px !important; }
 
     .bottom-nav {

@@ -1,5 +1,5 @@
-// Название хранилища (при обновлении версий картинок меняй v1 на v2 и т.д.)
-const CACHE_NAME = 'manhwcard-cache-v1';
+// Название хранилища (при обновлении версий картинок меняй v2 на v3 и т.д.)
+const CACHE_NAME = 'manhwcard-cache-v2';
 
 // Основные файлы для мгновенной предзагрузки
 const STATIC_ASSETS = [
@@ -9,12 +9,19 @@ const STATIC_ASSETS = [
     './images/default.webp'
 ];
 
+// Через сколько картинку пора тихо перепроверить на сервере
+const IMAGE_TTL = 24 * 60 * 60 * 1000;
+
 // 1. Установка Service Worker и предзагрузка базы
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
             console.log('[SW] Предварительное кэширование ресурсов');
-            return cache.addAll(STATIC_ASSETS);
+            // Каждый файл отдельно: cache.addAll отменяет установку целиком,
+            // если не нашёлся хоть один (так кэш и не работал без default.webp)
+            return Promise.all(STATIC_ASSETS.map((asset) =>
+                cache.add(asset).catch(() => console.warn('[SW] Не удалось сохранить', asset))
+            ));
         })
     );
     self.skipWaiting();
@@ -32,78 +39,82 @@ self.addEventListener('activate', (event) => {
                     }
                 })
             );
-        })
+        }).then(() => self.clients.claim())
     );
-    self.clients.claim();
 });
 
-// 3. Перехват запросов (Стратегия: Cache First для медиафайлов)
+// Скачать и положить в кэш
+function fetchAndStore(cache, request) {
+    return fetch(request).then((response) => {
+        if (response && response.status === 200) {
+            cache.put(request, response.clone()).catch(() => {});   // место кончилось — не беда
+        }
+        return response;
+    });
+}
+
+function isStale(response) {
+    const date = Date.parse(response.headers.get('date') || '');
+    return !date || Date.now() - date > IMAGE_TTL;
+}
+
+// 3. Перехват запросов
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-    const url = new URL(request.url);
+    if (request.method !== 'GET') return;
 
-    // Проверяем, относится ли запрос к картинкам, видео или файлу карт
-    const isMediaOrData =
-        url.pathname.includes('/images/') ||
-        url.pathname.endsWith('.webp') ||
-        url.pathname.endsWith('.webm') ||
-        url.pathname.endsWith('.json') ||
-        url.pathname.endsWith('.png');
+    // API, шрифты, аватарки и всё чужое идёт мимо нас
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return;
+
+    // Видео браузер качает кусками (Range), из кэша оно на iPhone не играет
+    if (request.headers.has('range') || /\.(mp4|webm)$/i.test(url.pathname)) return;
 
     // JSON с данными (карты, навыки, фоны) меняется при обновлениях.
     // Отдаём из кэша мгновенно, но тут же тихо скачиваем свежую версию —
     // со следующего открытия игрок видит новые карты. Раньше JSON
     // кэшировался навсегда и обновления до вернувшихся игроков не доходили.
-    if (url.pathname.endsWith('.json') && request.method === 'GET' && url.origin === self.location.origin) {
+    if (url.pathname.endsWith('.json')) {
         event.respondWith(
-            caches.open(CACHE_NAME).then((cache) => {
-                return cache.match(request).then((cachedResponse) => {
-                    const fresh = fetch(request).then((networkResponse) => {
-                        if (networkResponse && networkResponse.status === 200) {
-                            cache.put(request, networkResponse.clone());
-                        }
-                        return networkResponse;
-                    });
-                    if (cachedResponse) {
+            caches.open(CACHE_NAME).then((cache) =>
+                cache.match(request).then((cached) => {
+                    const fresh = fetchAndStore(cache, request);
+                    if (cached) {
                         event.waitUntil(fresh.catch(() => {}));
-                        return cachedResponse;
+                        return cached;
                     }
                     return fresh;
-                });
-            })
+                })
+            )
         );
         return;
     }
 
-    if (isMediaOrData && request.method === 'GET') {
+    // Картинки: из кэша сразу, но раз в сутки тихо перепроверяем — арт,
+    // заменённый под тем же именем, иначе не обновился бы у игрока никогда
+    if (url.pathname.includes('/images/') || /\.(webp|png|jpe?g|gif|svg)$/i.test(url.pathname)) {
         event.respondWith(
-            caches.open(CACHE_NAME).then((cache) => {
-                return cache.match(request).then((cachedResponse) => {
-                    // Если файл уже есть в локальном сейфе — отдаём мгновенно!
-                    if (cachedResponse) {
-                        return cachedResponse;
+            caches.open(CACHE_NAME).then((cache) =>
+                cache.match(request).then((cached) => {
+                    if (cached) {
+                        if (isStale(cached)) event.waitUntil(fetchAndStore(cache, request).catch(() => {}));
+                        return cached;
                     }
-
-                    // Если файла нет в сейфе — скачиваем с сервера и кэшируем на будущее
-                    return fetch(request).then((networkResponse) => {
-                        if (networkResponse && networkResponse.status === 200) {
-                            cache.put(request, networkResponse.clone());
-                        }
-                        return networkResponse;
-                    }).catch(() => {
-                        // Если пропал интернет и картинка не найдена — отдаём дефолтную
-                        if (url.pathname.endsWith('.webp')) {
-                            return cache.match('./images/default.webp');
-                        }
-                    });
-                });
-            })
+                    return fetchAndStore(cache, request).catch(() =>
+                        // Пропал интернет — отдаём заглушку
+                        cache.match('./images/default.webp').then((stub) => stub || Response.error())
+                    );
+                })
+            )
         );
         return;
     }
 
-    // Для остальных запросов используем стандартный сетевой запрос
+    // Страница, стили и скрипты — всегда с сервера, кэш только без интернета
     event.respondWith(
-        fetch(request).catch(() => caches.match(request))
+        fetch(request).catch(() =>
+            caches.match(request, { ignoreSearch: request.mode === 'navigate' })
+                .then((cached) => cached || Response.error())
+        )
     );
 });

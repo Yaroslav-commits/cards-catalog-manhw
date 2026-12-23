@@ -166,14 +166,15 @@
         .card:active { transform: scale(0.96); }
 
         .card[data-rarity="Обычная"]       { border-color: rgba(148,163,184,0.3); }
-        .card[data-rarity="Редкая"]         { border-color: rgba(59,130,246,0.4); }
-        .card[data-rarity="Эпическая"]      { border-color: rgba(168,85,247,0.4); }
-        .card[data-rarity="Легендарная"]    { border-color: rgba(245,158,11,0.4); }
-        .card[data-rarity="Мифическая"]     { border-color: rgba(239,68,68,0.4); }
-        .card[data-rarity="Божественная"]   { border-color: #555; background: linear-gradient(145deg, #0a0a0f, #151520); }
+        /* Цвета те же, что в коллекции, у владельцев и в самих названиях (🟡 🟢 🔵 🔴) */
+        .card[data-rarity="Редкая"]         { border-color: rgba(253,224,71,0.38); }
+        .card[data-rarity="Эпическая"]      { border-color: rgba(74,222,128,0.4); }
+        .card[data-rarity="Легендарная"]    { border-color: rgba(59,130,246,0.5); }
+        .card[data-rarity="Мифическая"]     { border-color: rgba(239,68,68,0.5); }
+        .card[data-rarity="Божественная"]   { border-color: rgba(168,85,247,0.6); background: linear-gradient(145deg, #0a0a0f, #151520); }
 
         /* Адаптация текстов под маленькие карточки на мобильных */
-        .card h3 { font-size: 10px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700;}
+        .card h3 { font-size: 10px; margin: 6px 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700;}
         .rarity-badge { font-size: 8px; padding: 2px 5px; border-radius: 5px; display: inline-block; background: rgba(255,255,255,0.05); margin-bottom: 6px; font-weight: 600;}
         
         .card-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
@@ -349,7 +350,7 @@
             min-height: 210px; border: 1px solid var(--border-color); margin-bottom: 20px; cursor: pointer;
             display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
         }
-        .shop-banner-bg { position: absolute; inset: 0; background-image: url('images/shop.PNG'); background-size: cover; background-position: right center; z-index: 1; }
+        .shop-banner-bg { position: absolute; inset: 0; background-image: url('images/shop.webp'); background-size: cover; background-position: right center; z-index: 1; }
         .shop-banner-overlay { position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(6,6,12,0.97) 0%, rgba(6,6,12,0.75) 45%, transparent 100%); }
         .shop-banner-content { position: relative; z-index: 3; max-width: 60%; }
         .shop-banner h2 { font-size: 30px; font-weight: 800; margin-bottom: 10px; text-transform: uppercase; }
@@ -388,11 +389,11 @@
             border-radius: 16px; border: 2px solid transparent; 
         }
         .glow-Обычная { border-color: #555566; box-shadow: 0 0 20px rgba(85,85,102,0.3); }
-        .glow-Редкая { border-color: #3b82f6; box-shadow: 0 0 25px rgba(59,130,246,0.3); }
-        .glow-Эпическая { border-color: #a855f7; box-shadow: 0 0 30px rgba(168,85,247,0.3); }
-        .glow-Легендарная { border-color: #f59e0b; box-shadow: 0 0 35px rgba(245,158,11,0.3); }
+        .glow-Редкая { border-color: #fde047; box-shadow: 0 0 25px rgba(253,224,71,0.22); }
+        .glow-Эпическая { border-color: #4ade80; box-shadow: 0 0 30px rgba(74,222,128,0.25); }
+        .glow-Легендарная { border-color: #3b82f6; box-shadow: 0 0 35px rgba(59,130,246,0.38); }
         .glow-Мифическая { border-color: #ef4444; box-shadow: 0 0 40px rgba(239,68,68,0.4); }
-        .glow-Божественная { border-color: #444; box-shadow: 0 0 40px rgba(255,255,255,0.2); }
+        .glow-Божественная { border-color: #a855f7; box-shadow: 0 0 40px rgba(168,85,247,0.45); }
 
         .modal-info { padding: 0 20px; }
         .modal-title { font-size: 24px; font-weight: 800; margin-bottom: 16px; text-transform: uppercase; text-align: center; }
@@ -865,8 +866,9 @@
 /* Подпись карты снизу */
 .coll-card-stats-strip {
     position: absolute; bottom: 0; left: 0; right: 0;
-    background: linear-gradient(0deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.7) 40%, transparent 100%);
-    color: #fff; font-size: 11px; font-weight: 800; text-align: center; padding: 25px 6px 8px;
+    /* Низ глухой: на самом арте уже напечатано имя, и оно просвечивало вторым слоем */
+    background: linear-gradient(0deg, #08080f 0%, #08080f 68%, transparent 100%);
+    color: #fff; font-size: 11px; font-weight: 800; text-align: center; padding: 16px 6px 8px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 4px rgba(0,0,0,1);
     z-index: 12;
 }
@@ -938,6 +940,7 @@
     position: relative; overflow: hidden;
 }
 .ps-fav-slot:active { transform: scale(0.95); background: rgba(255,255,255,0.05); }
+.ps-fav-slot.empty { cursor: default; opacity: 0.35; pointer-events: none; }
 
 /* ================= КРАСИВАЯ СТАТИСТИКА 2x2 ================= */
 .ps-stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -957,8 +960,10 @@
 }
 .stat-icon svg { width: 22px; height: 22px; }
 .stat-info { display: flex; flex-direction: column; z-index: 1; }
-.stat-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; }
-.stat-val { font-size: 20px; font-weight: 800; color: #fff; line-height: 1; }
+/* Только внутри плиток профиля: .stat-val есть и в окне карты, и правила
+   перебивали друг друга — тут цифры уезжали вправо, там текст был огромным */
+.stat-info .stat-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; }
+.stat-info .stat-val { font-size: 20px; font-weight: 800; color: #fff; line-height: 1; text-align: left; max-width: none; }
 
 /* Цвета для каждой карточки */
 .ps-stat-card.win .stat-icon { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
@@ -1504,7 +1509,7 @@
 
         .pass-top-banner {
             position: relative; padding: 50px 20px 30px; margin-bottom: 16px;
-            background: linear-gradient(to right, rgba(10,10,15,0.95) 10%, rgba(10,10,15,0.4) 100%), url('https://media.licdn.com/dms/image/v2/D4E12AQErSmJCz3tRKA/article-cover_image-shrink_720_1280/article-cover_image-shrink_720_1280/0/1713874944378?e=2147483647&v=beta&t=JwLh-nooBR826h4AgDysBof6Coquq18Mv3tuPJ5GEiY') center/cover;
+            background: linear-gradient(to right, rgba(10,10,15,0.95) 10%, rgba(10,10,15,0.4) 100%), url('images/nebula-msh.webp') center/cover;
             border-bottom: 1px solid rgba(255,255,255,0.05);
         }
         .pass-top-banner::after {
@@ -1513,7 +1518,13 @@
         }
         .pass-top-content { position: relative; z-index: 2; }
         .pass-main-title { font-size: 38px; font-weight: 900; color: #fff; line-height: 1.1; margin-bottom: 8px; letter-spacing: -1px; }
-        .pass-main-title span { font-family: 'Brush Script MT', cursive, serif; font-weight: 500; color: #a855f7; font-size: 42px; line-height: 0.8; display: block; margin-top: -5px;}
+        .pass-main-title span {
+            display: table; margin-top: 2px;
+            font-family: 'Unbounded', 'Inter', sans-serif; font-size: 34px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+            color: #a855f7;
+            background: linear-gradient(100deg, #e9d5ff 0%, #a855f7 55%, #67e8f9 110%);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
         .pass-main-desc { font-size: 13px; color: #d1d5db; line-height: 1.4; }
         .pass-main-desc span { color: #a855f7; font-weight: 700; }
 
@@ -1540,7 +1551,7 @@
         .pass-hex-lbl { font-size: 9px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
         
         .pass-prog-info { flex: 1; }
-        .pass-prog-top-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+        .pass-prog-top-row { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
         .pass-prog-xp-row { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; margin-bottom: 10px; }
         .pass-prog-xp-row .current { color: #fff; }
         .pass-prog-xp-row .current span { color: var(--text-muted); font-weight: 600; }
@@ -1550,8 +1561,12 @@
         .pass-bar-fill { height: 100%; background: var(--accent); border-radius: 5px; transition: width 0.3s ease; box-shadow: 0 0 10px var(--accent); }
 
         .pass-activities { font-size: 11px; color: var(--text-muted); text-align: center; margin-bottom: 12px; }
-        .pass-icons-row { display: flex; justify-content: space-between; margin-bottom: 20px; padding: 0; }
-        .pass-ico-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #d1d5db; font-weight: 600; letter-spacing: 0.2px; }
+        .pass-icons-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; padding: 0; }
+        .pass-ico-item {
+            display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 99px;
+            background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.2);
+            font-size: 10.5px; color: #d1d5db; font-weight: 600; white-space: nowrap;
+        }
         .pass-ico-item svg { width: 14px; height: 14px; color: var(--accent-light); }
 
         .pass-btn {
@@ -1668,12 +1683,11 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 8px;
+            gap: 5px;
             margin: 24px auto 40px;
-            flex-wrap: wrap;
             width: 100%;
-            max-width: 400px;
-            padding: 0 10px;
+            max-width: 420px;
+            padding: 0;
             box-sizing: border-box;
         }
         .catalog-page-btn {
@@ -1692,6 +1706,17 @@
             justify-content: center;
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
             user-select: none;
+        }
+        .catalog-page-btn.arrow { color: var(--accent-light); }
+        .catalog-page-dots {
+            width: 12px;
+            text-align: center;
+            color: var(--text-muted);
+            font-weight: 800;
+        }
+        @media (max-width: 360px) {
+            .catalog-page-btn { min-width: 34px; height: 36px; font-size: 13px; }
+            .catalog-pagination { gap: 4px; }
         }
         .catalog-page-btn:active {
             transform: scale(0.92);
@@ -2812,9 +2837,9 @@ input[type=range]::-webkit-slider-thumb { height: 24px; width: 24px; border-radi
 .ps-username:active { opacity: 0.7; }
 
 .hide-user-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: var(--text-muted);
+    background: rgba(10, 10, 18, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #e2e2ee;
     border-radius: 12px;
     padding: 4px 10px;
     font-size: 10px;
@@ -2870,8 +2895,8 @@ input[type=range]::-webkit-slider-thumb { height: 24px; width: 24px; border-radi
 .os-card-wrap img { width: 100%; height: 100%; object-fit: cover; }
 .os-card-stats-strip {
     position: absolute; bottom: 0; left: 0; right: 0;
-    background: linear-gradient(0deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 50%, transparent 100%);
-    font-size: 10px; font-weight: 800; text-align: center; padding: 18px 4px 6px;
+    background: linear-gradient(0deg, #08080f 0%, #08080f 68%, transparent 100%);
+    font-size: 10px; font-weight: 800; text-align: center; padding: 18px 4px 7px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,0.8);
 }
 

@@ -2,7 +2,8 @@
    ТИРЛИСТЫ — интерфейс
 
    Три экрана: выбор списка, доска с зумом, аналитика карты.
-   Подключать после script.js (нужны userId, API_BASE, authHeaders, tg).
+   Подключать после script.js (нужны userId, API_BASE, authHeaders, tg)
+   и card-art.js (пути к артам и миниатюрам).
 
    Про iOS. WebView в Telegram на iPhone жёстко ограничен по памяти,
    и при превышении процесс страницы просто убивается — это и есть
@@ -17,15 +18,14 @@
 (function (global) {
     'use strict';
 
-    // Папка с миниатюрами (делаются скриптом make_thumbs.py).
-    // Если миниатюр ещё нет, каждая картинка сама откатится на полный арт.
-    var THUMB_DIR = 'images/thumbs/';
-
     var meta = null;        // /api/tier/lists
     var current = null;     // текущий тирлист
     var currentCard = null; // карта в аналитике
     var imgObserver = null;
     var closeTimer = null;
+    var onBoard = false;    // открыта доска, а не выбор тирлиста
+    var boardReq = 0;       // номер последнего запроса доски
+    var cardReq = 0;        // номер последнего запроса карты
 
     function api(path, options) {
         return fetch(API_BASE + '/api/tier/' + path,
@@ -49,20 +49,21 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function thumbSrc(file) { return (THUMB_DIR || 'images/') + file; }
+    /* Арты берём через MCArt: сервер может прислать имя файла со старым
+       расширением (exclusive_card_1.png), а в images/ лежит .webp — раньше
+       такая карта пропадала с доски. Нет миниатюры — подставится полный
+       арт, нет и его — заглушка. */
 
-    // Миниатюры нет — один раз пробуем полный арт, потом прячем
-    global.tierImgFallback = function (img) {
-        var full = img.getAttribute('data-full');
-        if (full && img.getAttribute('src') !== full) {
-            img.setAttribute('src', full);
-        } else {
-            img.onerror = null;
-            img.style.visibility = 'hidden';
-        }
-    };
+    function stateHtml(kind, text, retry) {
+        return '<div class="tier-state ' + kind + '">' +
+                 (kind === 'load' ? '<i class="tier-spin"></i>' : '') +
+                 '<span>' + esc(text) + '</span>' +
+                 (retry ? '<button onclick="' + esc(retry) + '">Повторить</button>' : '') +
+               '</div>';
+    }
 
     function dropBoard() {
+        boardReq++;         // ответ, который ещё в пути, уже не нужен
         if (imgObserver) { imgObserver.disconnect(); imgObserver = null; }
         var body = document.getElementById('tierPickBody');
         if (body) body.innerHTML = '';
@@ -73,6 +74,7 @@
         document.getElementById('tierTitle').innerText = 'Тирлисты';
         document.getElementById('tierSub').innerText = 'Ценность карт по версии сообщества';
         document.getElementById('tierBackBtn').setAttribute('onclick', 'closeTierScreen()');
+        onBoard = false;
     }
 
     /* =====================  ЭКРАН ВЫБОРА  ===================== */
@@ -87,24 +89,25 @@
         if (typeof manageBack === 'function') manageBack();
         haptic('medium');
 
+        var req = boardReq;
         var body = document.getElementById('tierPickBody');
-        body.innerHTML = '<div class="ta-chart-empty">Загрузка…</div>';
+        body.scrollTop = 0;
+        body.innerHTML = stateHtml('load', 'Загрузка…');
 
         try {
             meta = await api('lists/' + userId);
         } catch (e) {
-            body.innerHTML = '<div class="ta-chart-empty">Не удалось загрузить тирлисты</div>';
-            return;
+            meta = null;
         }
-        if (!meta.success) {
-            body.innerHTML = '<div class="ta-chart-empty">Не удалось загрузить тирлисты</div>';
+        if (req !== boardReq) return;
+        if (!meta || !meta.success) {
+            body.innerHTML = stateHtml('err', 'Не удалось загрузить тирлисты', 'openTierScreen()');
             return;
         }
 
-        body.innerHTML = meta.lists.map(function (l) {
+        body.innerHTML = (meta.lists || []).map(function (l) {
             var prev = (l.preview || []).map(function (f) {
-                return '<img src="' + esc(thumbSrc(f)) + '" data-full="images/' + esc(f) + '" ' +
-                       'loading="lazy" decoding="async" alt="" onerror="tierImgFallback(this)">';
+                return '<img ' + MCArt.attrs(f, { thumb: true }) + ' loading="lazy" decoding="async" alt="">';
             }).join('');
             return '' +
               '<div class="tier-pick" style="--pc:' + esc(l.accent) + '" ' +
@@ -142,44 +145,53 @@
     /* =====================  ДОСКА  ===================== */
 
     global.openTierBoard = async function (key) {
+        var req = ++boardReq;
+        onBoard = true;
+        document.getElementById('tierBackBtn').setAttribute('onclick', 'backToTierPicks()');
         var body = document.getElementById('tierPickBody');
-        body.innerHTML = '<div class="ta-chart-empty">Загрузка…</div>';
+        body.scrollTop = 0;
+        body.innerHTML = stateHtml('load', 'Загрузка…');
         haptic('light');
 
         var data;
         try {
             data = await api('list/' + userId + '?key=' + encodeURIComponent(key));
         } catch (e) {
-            body.innerHTML = '<div class="ta-chart-empty">Ошибка загрузки</div>';
-            return;
+            data = null;
         }
-        if (!data.success) {
-            body.innerHTML = '<div class="ta-chart-empty">' + esc(data.error || 'Ошибка') + '</div>';
+        // Пока грузилось, экран закрыли или вернулись к выбору
+        if (req !== boardReq) return;
+        if (!data || !data.success) {
+            body.innerHTML = stateHtml('err', (data && data.error) || 'Не удалось загрузить тирлист',
+                "openTierBoard('" + key + "')");
             return;
         }
         current = data;
 
         document.getElementById('tierTitle').innerText = current.title;
         document.getElementById('tierSub').innerText = current.subtitle;
-        document.getElementById('tierBackBtn').setAttribute('onclick', 'backToTierPicks()');
 
         body.innerHTML =
+            '<div class="tier-toolbar">' +
+              '<div class="tier-hint"><span class="touch">Два пальца — масштаб</span>' +
+                '<span class="mouse">Ctrl + колесо — масштаб</span></div>' +
+              '<div class="tier-zoom">' +
+                '<button onclick="tierZoom(-0.25)" aria-label="Отдалить">−</button>' +
+                '<button class="tier-zoom-val" id="tierZoomVal" onclick="tierZoomReset()" ' +
+                  'aria-label="Сбросить масштаб">100%</button>' +
+                '<button onclick="tierZoom(0.25)" aria-label="Приблизить">+</button>' +
+              '</div>' +
+            '</div>' +
             '<div class="tier-board-wrap">' +
               '<div class="tier-viewport" id="tierViewport">' +
                 '<div class="tier-canvas" id="tierCanvas">' + boardHtml(current) + '</div>' +
               '</div>' +
-              '<div class="tier-hint">Два пальца — масштаб</div>' +
-              '<div class="tier-zoom">' +
-                '<button onclick="tierZoom(0.25)">+</button>' +
-                '<div class="tier-zoom-val" id="tierZoomVal">100%</div>' +
-                '<button onclick="tierZoom(-0.25)">−</button>' +
-                '<button onclick="tierZoomReset()" style="font-size:13px">⤢</button>' +
-              '</div>' +
             '</div>' +
             '<div class="tier-list-head"><b>Все карты · ' + current.all.length + '</b></div>' +
-            '<input class="tier-search" id="tierSearch" placeholder="Поиск по названию" ' +
-              'oninput="filterTierList(this.value)">' +
-            '<div id="tierRows">' + rowsHtml(current.all) + '</div>';
+            '<input class="tier-search" id="tierSearch" type="search" placeholder="Поиск по названию" ' +
+              'autocomplete="off" oninput="filterTierList(this.value)">' +
+            '<div id="tierRows">' + rowsHtml(current.all) + '</div>' +
+            '<div class="tier-state" id="tierNoRows" hidden><span>Ничего не найдено</span></div>';
 
         initZoom();
         setupLazyImages();
@@ -195,9 +207,8 @@
                 // src пустой: картинки подставляет lazy-загрузчик ниже
                 return '' +
                   '<div class="tier-card" onclick="openTierCard(\'' + esc(c.id) + '\')">' +
-                    '<img class="tier-img" data-src="' + esc(thumbSrc(c.file)) + '" ' +
-                    'data-full="images/' + esc(c.file) + '" ' +
-                    'decoding="async" alt="" onerror="tierImgFallback(this)">' +
+                    '<img class="tier-img" ' + MCArt.attrs(c, { thumb: true, lazy: true }) +
+                    ' decoding="async" draggable="false" alt="">' +
                     '<div class="tier-price">' + esc(c.price_short) + '</div>' +
                     '<div class="tier-card-name">' + esc(c.name) + '</div>' +
                   '</div>';
@@ -219,7 +230,9 @@
               '<button class="tier-row-btn" data-name="' + esc(String(c.name).toLowerCase()) + '" ' +
               'onclick="openTierCard(\'' + esc(c.id) + '\')">' +
                 '<span class="tier-row-badge" style="--tc:' + (colors[c.tier] || '#a855f7') + '">' +
-                  c.tier + '</span>' +
+                  esc(c.tier) + '</span>' +
+                '<img class="tier-row-img" ' + MCArt.attrs(c, { thumb: true }) +
+                  ' loading="lazy" decoding="async" alt="">' +
                 '<span class="tier-row-info">' +
                   '<span class="tier-row-name">' + esc(c.name) + '</span>' +
                   '<span class="tier-row-stats">' + c.speed + ' / ' + c.strength + ' / ' + c.intellect + '</span>' +
@@ -230,17 +243,26 @@
         }).join('');
     }
 
+    // 1250000 → «1 250 000»; дробную часть не трогаем
     function fmt(p) {
-        return p == null ? '—' : String(p);
+        if (p == null || p === '') return '—';
+        var parts = String(p).split('.');
+        if (/^-?\d+$/.test(parts[0])) parts[0] = parts[0].replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+        return esc(parts.join('.'));
     }
 
     global.filterTierList = function (q) {
         q = (q || '').trim().toLowerCase();
         var rows = document.querySelectorAll('#tierRows .tier-row-btn');
+        var shown = 0;
         for (var i = 0; i < rows.length; i++) {
             var name = rows[i].getAttribute('data-name') || '';
-            rows[i].style.display = (!q || name.indexOf(q) !== -1) ? '' : 'none';
+            var ok = !q || name.indexOf(q) !== -1;
+            rows[i].style.display = ok ? '' : 'none';
+            if (ok) shown++;
         }
+        var none = document.getElementById('tierNoRows');
+        if (none) none.hidden = shown > 0;
     };
 
     /* Ленивая загрузка. Картинку грузим один раз и больше не трогаем:
@@ -432,19 +454,25 @@
         if (typeof manageBack === 'function') manageBack();
         haptic('medium');
 
+        var req = ++cardReq;
         var body = document.getElementById('taBody');
-        body.innerHTML = '<div class="ta-chart-empty">Загрузка…</div>';
+        body.scrollTop = 0;
+        body.innerHTML = stateHtml('load', 'Загрузка…');
 
+        var data;
         try {
-            currentCard = await api('card/' + userId + '?card_id=' + encodeURIComponent(cardId));
+            data = await api('card/' + userId + '?card_id=' + encodeURIComponent(cardId));
         } catch (e) {
-            body.innerHTML = '<div class="ta-chart-empty">Ошибка загрузки</div>';
+            data = null;
+        }
+        // Аналитику уже закрыли или открыли другую карту
+        if (req !== cardReq) return;
+        if (!data || !data.success) {
+            body.innerHTML = stateHtml('err', (data && data.error) || 'Не удалось загрузить карту',
+                "openTierCard('" + cardId + "')");
             return;
         }
-        if (!currentCard.success) {
-            body.innerHTML = '<div class="ta-chart-empty">' + esc(currentCard.error) + '</div>';
-            return;
-        }
+        currentCard = data;
         renderAnalytic();
     };
 
@@ -452,6 +480,7 @@
         var el = document.getElementById('tierAnalytic');
         if (el) el.classList.remove('open');
         currentCard = null;
+        cardReq++;
         if (typeof manageBack === 'function') manageBack();
         // Освобождаем крупный арт после анимации
         setTimeout(function () {
@@ -475,8 +504,7 @@
 
         body.innerHTML = '' +
           '<div class="ta-hero" style="--tc:' + esc(c.tier_color) + '">' +
-            '<img src="images/' + esc(c.file) + '" decoding="async" alt="" ' +
-            'onerror="this.onerror=null;this.src=\'images/default.webp\'">' +
+            '<img ' + MCArt.attrs(c) + ' decoding="async" alt="">' +
             '<div class="ta-tier-flag">' + esc(c.tier) + '</div>' +
           '</div>' +
           '<div class="ta-name">' + esc(c.name) + '</div>' +
@@ -527,31 +555,47 @@
             return [x, y];
         });
 
+        // Полотно тянется по ширине экрана, поэтому точки рисуем отдельно
+        // от svg — иначе на широком экране они превращаются в овалы
         var line = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
         var area = line + ' ' + pts[pts.length - 1][0].toFixed(1) + ',' + (h - pad) +
                    ' ' + pts[0][0].toFixed(1) + ',' + (h - pad);
-        var dots = pts.map(function (p) {
-            return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) +
-                   '" r="3.5" fill="#0b0a14" stroke="#a855f7" stroke-width="2"/>';
+        var dots = pts.length > 24 ? '' : pts.map(function (p) {
+            return '<i style="left:' + (p[0] / w * 100).toFixed(2) + '%;top:' +
+                   (p[1] / h * 100).toFixed(2) + '%"></i>';
         }).join('');
+        var top = Math.max.apply(null, vals), low = Math.min.apply(null, vals);
 
-        return '<svg class="ta-chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+        return '<div class="ta-chart-range"><span>Мин. <b>' + fmt(low) + '</b></span>' +
+                 '<span>Макс. <b>' + fmt(top) + '</b></span></div>' +
+               '<div class="ta-chart-plot"><svg class="ta-chart" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
                  '<defs><linearGradient id="taGrad" x1="0" y1="0" x2="0" y2="1">' +
                    '<stop offset="0%" stop-color="#a855f7" stop-opacity="0.35"/>' +
                    '<stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>' +
                  '</linearGradient></defs>' +
                  '<polygon points="' + area + '" fill="url(#taGrad)"/>' +
                  '<polyline points="' + line + '" fill="none" stroke="#a855f7" ' +
-                   'stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
-                 dots +
-               '</svg>';
+                   'stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" ' +
+                   'vector-effect="non-scaling-stroke"/>' +
+               '</svg>' + dots + '</div>';
+    }
+
+    // «2026-11-08T…» → «08.11.2026»
+    function dateRu(at) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(at || '');
+        return m ? m[3] + '.' + m[2] + '.' + m[1] : esc(String(at || '').slice(0, 10));
     }
 
     function histRows(hist) {
         if (!hist || !hist.length) return '';
-        return hist.slice().reverse().slice(0, 6).map(function (p) {
-            return '<div class="ta-hist-row"><span>' + esc((p.at || '').slice(0, 10)) + '</span>' +
-                   '<span>' + fmt(p.price) + '</span></div>';
+        var rows = hist.slice().reverse();
+        return rows.slice(0, 6).map(function (p, i) {
+            var prev = rows[i + 1];
+            var diff = prev ? p.price - prev.price : 0;
+            var mark = !diff ? '' :
+                '<em class="' + (diff > 0 ? 'up' : 'down') + '">' + (diff > 0 ? '▲' : '▼') + '</em> ';
+            return '<div class="ta-hist-row"><span>' + dateRu(p.at) + '</span>' +
+                   '<span>' + mark + fmt(p.price) + '</span></div>';
         }).join('');
     }
 
@@ -604,6 +648,12 @@
         } else {
             haptic('light');
         }
+    };
+
+    // Открыта именно доска, а не выбор тирлиста: «Назад» ведёт к выбору
+    global.isTierBoardOpen = function () {
+        var s = document.getElementById('tierScreen');
+        return !!(onBoard && s && s.classList.contains('open'));
     };
 
     global.isTierOpen = function () {

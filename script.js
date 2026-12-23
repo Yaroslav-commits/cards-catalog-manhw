@@ -44,7 +44,7 @@ function getCardSkill(cardId) {
         if (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.photo_url) {
             avatarEl.src = tg.initDataUnsafe.user.photo_url;
         } else {
-            avatarEl.src = "https://placehold.co/150x150/1c1c28/8b5cf6?text=" + userName.charAt(0);
+            avatarEl.src = "https://placehold.co/150x150/1c1c28/8b5cf6?text=" + encodeURIComponent(Array.from(userName)[0] || '?');
         }
 
         // Временная заглушка для нереализованных разделов
@@ -58,7 +58,7 @@ function getCardSkill(cardId) {
         // Нужно, чтобы миллионные балансы не выпирали из колонок.
         function formatBal(n) {
             n = Number(n) || 0;
-            if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace('.0', '') + 'M';
+            if (n >= 999500) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace('.0', '') + 'M';
             if (n >= 10000)   return (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '') + 'K';
             return n.toLocaleString('ru-RU');
         }
@@ -350,16 +350,9 @@ function getCardSkill(cardId) {
 
             if (tg.HapticFeedback && tg.HapticFeedback.impactOccurred) tg.HapticFeedback.impactOccurred('heavy');
 
-            // УМНАЯ ПРЕДЗАГРУЗКА (с поддержкой .webp)
-            var imgSrc = 'images/' + currentPackData.card_file;
-            var fallbackSrc = imgSrc.replace(/\.jpe?g$/i, '.webp');
-
-            var packImg = document.getElementById('packCardImg');
-            packImg.onerror = function() {
-                this.onerror = null;
-                this.src = fallbackSrc;
-            };
-            packImg.src = imgSrc;
+            // Предзагрузка арта: путь и запасные варианты подбирает card-art.js
+            MCArt.apply(document.getElementById('packCardImg'),
+                { file: currentPackData.card_file, name: currentPackData.card_name });
 
             setTimeout(() => {
                 var flash = document.getElementById('sysFlash');
@@ -518,18 +511,6 @@ function getCardSkill(cardId) {
             }
         };
 
-        // Лёгкое превью карты (images/preview, ~40 КБ вместо ~600 КБ оригинала).
-        // Делает make_previews.py. Нет превью — mcImgFallback подставит оригинал.
-        window.mcPreviewSrc = function (file) {
-            return 'images/preview/' + String(file || '').replace(/\.[^.\/]+$/, '') + '.webp';
-        };
-        window.mcImgFallback = function (img) {
-            var fb = img && img.getAttribute('data-fb');
-            if (fb) { img.removeAttribute('data-fb'); img.src = fb; return; }
-            if (img) img.onerror = null;
-            window.cardImageLoaded(img);
-        };
-
         var currentCatalogPage = 1;
         var lastCatalogFilterKey = "";
 
@@ -551,9 +532,10 @@ function toggleCatalogTab(tab) {
         btnSkins.classList.remove('active');
         slider.style.transform = 'translateX(0)';
 
-        sortFilter.style.display = 'block';
-        styleFilter.style.display = 'block';
-        exclusiveBtn.style.display = 'flex';
+        // '' — вернуть вид из CSS: 'block' ломал раскладку кнопок-селектов
+        sortFilter.style.display = '';
+        styleFilter.style.display = '';
+        exclusiveBtn.style.display = '';
     } else {
         btnCards.classList.remove('active');
         btnSkins.classList.add('active');
@@ -588,8 +570,16 @@ function updateCards() {
     var series = document.getElementById('seriesFilter').value;
     var sortType = document.getElementById('sortFilter').value;
     var style = document.getElementById('styleFilter').value;
+    var onlyExclusive = isExclusiveFilterActive;
 
-    var currentFilterKey = currentCatalogTab + "_" + search + "_" + rarity + "_" + series + "_" + sortType + "_" + style + "_" + isExclusiveFilterActive;
+    // На «Скинах» эти фильтры спрятаны — значит, и действовать не должны
+    if (currentCatalogTab !== 'cards') {
+        sortType = '';
+        style = 'all';
+        onlyExclusive = false;
+    }
+
+    var currentFilterKey = currentCatalogTab + "_" + search + "_" + rarity + "_" + series + "_" + sortType + "_" + style + "_" + onlyExclusive;
     if (lastCatalogFilterKey !== currentFilterKey) {
         currentCatalogPage = 1;
         lastCatalogFilterKey = currentFilterKey;
@@ -604,20 +594,8 @@ function updateCards() {
             var matchName = String(card.name || '').toLowerCase().includes(search);
             var matchRarity = rarity === 'all' || cleanRarity === rarity;
             var matchSeries = series === 'all' || card.series === series;
-            var matchExclusive = isExclusiveFilterActive ? (card.exclusive === true) : true;
-
-            // Внутри updateCards():
-            var selectedStyle = document.getElementById('styleFilter').value;
-
-            var matchStyle = true;
-            if (selectedStyle !== 'all') {
-               var cardSkill = getCardSkill(card.id);
-               if (selectedStyle === 'Базовый') {
-               matchStyle = (cardSkill === 'Базовый');
-         } else {
-               matchStyle = (cardSkill === selectedStyle);
-           }
-         }
+            var matchExclusive = !onlyExclusive || card.exclusive === true;
+            var matchStyle = style === 'all' || getCardSkill(card.id) === style;
             return matchName && matchRarity && matchSeries && matchExclusive && matchStyle;
         });
 
@@ -632,19 +610,8 @@ function updateCards() {
             var matchName = String(baseCard.name || '').toLowerCase().includes(search);
             var matchRarity = rarity === 'all' || cleanRarity === rarity;
             var matchSeries = series === 'all' || baseCard.series === series;
-            var matchExclusive = isExclusiveFilterActive ? (baseCard.exclusive === true) : true;
 
-            var matchStyle = true;
-            if (style !== 'all') {
-                var cardStyle = baseCard.style || '';
-                if (style === 'Базовый') {
-                    matchStyle = !cardStyle.includes('Копирование') && !cardStyle.includes('Восстание') && !cardStyle.includes('Берсерк') && !cardStyle.includes('Пространство') && !cardStyle.includes('Пробивание') && !cardStyle.includes('Уклонение');
-                } else {
-                    matchStyle = cardStyle.includes(style);
-                }
-            }
-
-            if (matchName && matchRarity && matchSeries && matchExclusive && matchStyle) {
+            if (matchName && matchRarity && matchSeries) {
                 filtered.push(Object.assign({}, baseCard, {
                     isSkin: true,
                     skinType: skinDef.type,
@@ -681,12 +648,16 @@ function renderCards(cards) {
         document.getElementById('catalogOwned').innerText = "Собрано " + userOwnedSkins.length;
     }
 
-    document.getElementById('cardsResultText').innerText = cards.length > 0 ? ("Показано " + cards.length) : "Загрузка...";
+    var baseReady = allCards.length > 0;
+    document.getElementById('cardsResultText').innerText = cards.length > 0
+        ? "Найдено " + cards.length
+        : (baseReady ? "Ничего не найдено" : "Загрузка...");
 
     var totalItems = currentCatalogTab === 'cards' ? allCards.length : allSkins.length;
     var ownedItems = currentCatalogTab === 'cards' ? userOwnedCards.length : userOwnedSkins.length;
     document.getElementById('collectionProgress').innerText = totalItems > 0 ? (Math.round((ownedItems / totalItems) * 100) + "%") : "0%";
 
+    if (!cards.length && !baseReady) return;   // каталог ещё едет — «ничего не найдено» было бы враньём
     if (!cards.length) {
         container.innerHTML = '<div class="empty-state" style="grid-column: 1/-1; text-align:center; padding:40px 10px; color:var(--text-muted);">Ничего не найдено<br><span style="font-size:11px; opacity:0.6;">Измените фильтры</span></div>';
         return;
@@ -714,16 +685,13 @@ function renderCards(cards) {
 
         if (item.isSkin) {
             // УБРАЛИ ГРОМОЗДКИЙ БЕЙДЖ ОТСЮДА
-            var webFileName = (item.skinFile || '').replace(/\.jpg|\.jpeg|\.png/i, '.webp').replace(/\.mp4/i, '.webm');
-
             if (item.skinType === 'absolute') {
                 mediaHtml = '<div class="img-wrap"><div class="spinner-ring"></div>' + mcSkinVideo(item.skinFile, 'skin-grid-video', 'onloadeddata="this.parentElement.classList.add(\'loaded\')"') + '<div class="skin-video-badge">▶</div></div>';
             } else {
-                mediaHtml = '<div class="img-wrap"><div class="spinner-ring"></div><img src="images/skins/' + webFileName + '" loading="lazy" onload="window.cardImageLoaded(this)" onerror="this.onerror=null; this.src=\'images/default.webp\';"></div>';
+                mediaHtml = '<div class="img-wrap"><div class="spinner-ring"></div><img src="' + mcSkinImg(item.skinFile) + '" loading="lazy" decoding="async" onload="window.cardImageLoaded(this)" data-fb="' + MCArt.PLACEHOLDER + '" onerror="mcImgFallback(this)"></div>';
             }
         } else {
-            var fallbackSrc = (item.file || '').replace(/\.jpe?g$/i, '.webp');
-            mediaHtml = '<div class="img-wrap"><div class="spinner-ring"></div><img src="' + mcPreviewSrc(item.file) + '" data-fb="images/' + fallbackSrc + '" loading="lazy" decoding="async" onload="window.cardImageLoaded(this)" onerror="mcImgFallback(this)"></div>';
+            mediaHtml = '<div class="img-wrap"><div class="spinner-ring"></div><img ' + MCArt.attrs(item) + ' loading="lazy" decoding="async" onload="window.cardImageLoaded(this)"></div>';
         }
 
         var styleHtml = '';
@@ -757,35 +725,49 @@ function renderCards(cards) {
         container.appendChild(div);
     });
 
-    // Пагинация (оставил твою красивую реализацию)
+    // Пагинация: первая и последняя страницы видны всегда — « 1 … 6 7 8 … 72 »
     if (totalPages > 1 && pagContainer) {
-        var prevBtn = document.createElement('button');
-        prevBtn.className = 'catalog-page-btn';
-        prevBtn.innerHTML = '◀';
-        prevBtn.disabled = (currentCatalogPage === 1);
-        prevBtn.onclick = function() { if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); currentCatalogPage--; renderCards(cards); document.getElementById('tab-catalog').scrollIntoView({behavior: "smooth"}); };
-        pagContainer.appendChild(prevBtn);
+        var goTo = function(pageNum) {
+            if (tg.HapticFeedback && tg.HapticFeedback.selectionChanged) tg.HapticFeedback.selectionChanged();
+            currentCatalogPage = pageNum;
+            renderCards(cards);
+            document.getElementById('tab-catalog').scrollIntoView({ behavior: 'smooth' });
+        };
+        var addBtn = function(label, pageNum, opts) {
+            var btn = document.createElement('button');
+            btn.className = 'catalog-page-btn' + (opts.active ? ' active' : '') + (opts.arrow ? ' arrow' : '');
+            btn.innerHTML = label;
+            btn.disabled = !!opts.disabled;
+            if (opts.title) btn.setAttribute('aria-label', opts.title);
+            btn.onclick = function() { goTo(pageNum); };
+            pagContainer.appendChild(btn);
+        };
 
-        var startPage = Math.max(1, currentCatalogPage - 2);
-        var endPage = Math.min(totalPages, startPage + 4);
-        if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
+        var arrow = function(d) {
+            return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+        };
 
-        for (var p = startPage; p <= endPage; p++) {
-            (function(pageNum) {
-                var pageBtn = document.createElement('button');
-                pageBtn.className = 'catalog-page-btn' + (pageNum === currentCatalogPage ? ' active' : '');
-                pageBtn.innerText = pageNum;
-                pageBtn.onclick = function() { if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); currentCatalogPage = pageNum; renderCards(cards); document.getElementById('tab-catalog').scrollIntoView({behavior: "smooth"}); };
-                pagContainer.appendChild(pageBtn);
-            })(p);
-        }
+        // Пять ячеек с номерами: влезают и на самый узкий телефон
+        var pages;
+        var cur = currentCatalogPage;
+        if (totalPages <= 5) {
+            pages = [];
+            for (var p = 1; p <= totalPages; p++) pages.push(p);
+        } else if (cur <= 3) pages = [1, 2, 3, 4, totalPages];
+        else if (cur >= totalPages - 2) pages = [1, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+        else pages = [1, cur - 1, cur, cur + 1, totalPages];
 
-        var nextBtn = document.createElement('button');
-        nextBtn.className = 'catalog-page-btn';
-        nextBtn.innerHTML = '▶';
-        nextBtn.disabled = (currentCatalogPage === totalPages);
-        nextBtn.onclick = function() { if(tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); currentCatalogPage++; renderCards(cards); document.getElementById('tab-catalog').scrollIntoView({behavior: "smooth"}); };
-        pagContainer.appendChild(nextBtn);
+        addBtn(arrow('M15 18l-6-6 6-6'), cur - 1, { arrow: true, disabled: cur === 1, title: 'Предыдущая страница' });
+        pages.forEach(function(pageNum, i) {
+            if (i && pageNum - pages[i - 1] > 1) {
+                var dots = document.createElement('span');
+                dots.className = 'catalog-page-dots';
+                dots.innerText = '…';
+                pagContainer.appendChild(dots);
+            }
+            addBtn(String(pageNum), pageNum, { active: pageNum === cur });
+        });
+        addBtn(arrow('M9 6l6 6-6 6'), cur + 1, { arrow: true, disabled: cur === totalPages, title: 'Следующая страница' });
     }
 }
 
@@ -1277,7 +1259,7 @@ function openProfileModal() {
             document.getElementById('psAvatar').style.borderColor = document.getElementById('userAvatar').style.borderColor;
             document.getElementById('psAvatar').style.boxShadow = document.getElementById('userAvatar').style.boxShadow;
 
-            document.getElementById('psName').innerHTML = userName + ' <span style="font-size: 20px;">' + document.getElementById('userStatusEmoji').innerText + '</span>';
+            document.getElementById('psName').innerHTML = mcEsc(userName) + ' <span style="font-size: 20px;">' + document.getElementById('userStatusEmoji').innerText + '</span>';
 
             // ФИКС: Убрали несуществующий psHeaderName, из-за которого ломался BackButton
             manageBack();
@@ -1384,8 +1366,7 @@ function closeProfileModal() {
                 if (cardId && cardId !== 'none') {
                     var card = allCards.find(c => c.id === cardId);
                     if (card) {
-                        // ИСПРАВЛЕНО: Чистый путь images/
-                        slotHtml = '<img src="images/' + card.file + '" onerror="this.onerror=null; this.src=\'' + mcCardArt(card.file) + '\'" style="width:100%; height:100%; object-fit:cover; border-radius:14px;">';
+                        slotHtml = '<img ' + MCArt.attrs(card) + ' alt="" style="width:100%; height:100%; object-fit:cover; border-radius:14px;">';
                     }
                 }
                 grid.innerHTML += '<div class="ps-fav-slot" onclick="openFavSystem(' + i + ')">' + slotHtml + '</div>';
@@ -1544,20 +1525,21 @@ function closeProfileModal() {
                 div.className = 'card';
                 div.style.userSelect = 'none';
 
-                let isDragging = false;
-                div.addEventListener('mousedown', function() { isDragging = false; });
-                div.addEventListener('mousemove', function() { isDragging = true; });
-                div.addEventListener('mouseup', function() {
-                    if (!isDragging) selectFavCard(c.id);
+                // Список можно таскать мышью: сдвиг больше 6px — прокрутка, а не выбор.
+                // Раньше выбор срывался, если мышь дрогнула хоть на пиксель.
+                let downX = 0, downY = 0;
+                div.addEventListener('mousedown', function(e) { downX = e.clientX; downY = e.clientY; });
+                div.addEventListener('mouseup', function(e) {
+                    if (e.button === 0 && Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) <= 6) selectFavCard(c.id);
                 });
 
                 var html = '';
                 html += '<div class="img-wrap">';
                 html += '<div class="spinner-ring"></div>';
-                html += '<img src="' + mcPreviewSrc(c.file) + '" data-fb="images/' + c.file + '" alt="' + c.name + '" loading="lazy" decoding="async" onload="window.cardImageLoaded(this)" onerror="mcImgFallback(this)" style="pointer-events: none;">';
+                html += '<img ' + MCArt.attrs(c) + ' alt="' + mcEsc(c.name) + '" loading="lazy" decoding="async" onload="window.cardImageLoaded(this)" style="pointer-events: none;">';
                 html += '</div>';
-                html += '<div class="card-name" style="font-size: 13px; font-weight: 700; text-align: left; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; padding: 0 2px;">' + c.name + '</div>';
-                html += '<div class="card-rarity" style="font-size: 11px; text-align: left; color: var(--text-muted); margin-top: 2px; padding: 0 2px;">' + c.rarity + '</div>';
+                html += '<div class="card-name" style="font-size: 13px; font-weight: 700; text-align: left; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; padding: 0 2px;">' + mcEsc(c.name) + '</div>';
+                html += '<div class="card-rarity" style="font-size: 10.5px; text-align: left; color: var(--text-muted); margin-top: 2px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + c.rarity + '</div>';
 
                 div.innerHTML = html;
                 grid.appendChild(div);
@@ -1597,15 +1579,22 @@ function closeProfileModal() {
         async function selectFavCard(cardId) {
             if (tg.HapticFeedback && tg.HapticFeedback.impactOccurred) tg.HapticFeedback.impactOccurred('medium');
 
+            var slot = currentFavSlot;
+            var before = Object.assign({}, userFavCards);   // чтобы вернуть, если сервер откажет
+            var rollback = function() {
+                userFavCards = before;
+                renderFavSlots();
+            };
+
             if (cardId === 'none') {
-                userFavCards[currentFavSlot] = 'none';
+                userFavCards[slot] = 'none';
             } else {
                 for (let i = 0; i < 3; i++) {
                     if (userFavCards[i] === cardId) {
                         userFavCards[i] = 'none';
                     }
                 }
-                userFavCards[currentFavSlot] = cardId;
+                userFavCards[slot] = cardId;
             }
 
             renderFavSlots();
@@ -1616,22 +1605,43 @@ function closeProfileModal() {
                 var res = await fetch(API_BASE + '/api/set_favorite/' + userId, {
                     method: 'POST',
                     headers: Object.assign({'Content-Type': 'application/json'}, authHeaders()),
-                    body: JSON.stringify({ slot_index: currentFavSlot, card_id: cardId })
+                    body: JSON.stringify({ slot_index: slot, card_id: cardId })
                 });
                 var data = await res.json();
 
                 if (data.success) {
                     showFavToast(cardId === 'none' ? 'Карта убрана со слота' : 'Карта успешно применена!');
                 } else {
+                    rollback();
                     showFavToast(data.error || "Неизвестная ошибка сервера", true);
                 }
             } catch (e) {
                 console.error("Ошибка сети:", e);
+                rollback();
                 showFavToast("Ошибка сети при сохранении!", true);
             }
         }
 // ================= ФОНЫ =================
         var currentBgPage = 1;
+
+        // Картинка или видео фона. Файла нет в images/backgrounds — ставим
+        // стандартный фон, чтобы вместо него не висела битая картинка.
+        function mcBgMedia(file) {
+            var src = 'images/backgrounds/' + mcEsc(file || '');
+            return /\.(mp4|webm)$/i.test(file || '')
+                ? '<video src="' + src + '" autoplay loop muted playsinline onerror="mcBgFallback(this)"></video>'
+                : '<img src="' + src + '" alt="" onerror="mcBgFallback(this)">';
+        }
+        function mcBgFallback(el) {
+            el.onerror = null;
+            var def = allBgs.find(b => b.id === 'default');
+            var src = 'images/backgrounds/' + (def ? def.file : 'default.png');
+            if (el.getAttribute('src') === src) { el.style.display = 'none'; return; }
+            var img = document.createElement('img');
+            img.alt = '';
+            img.src = src;
+            if (el.parentNode) el.parentNode.replaceChild(img, el);
+        }
 
         function applyProfileBg() {
             var mediaContainer = document.getElementById('profileBgMedia');
@@ -1640,12 +1650,10 @@ function closeProfileModal() {
             var bgData = allBgs.find(b => b.id === userActiveBg) || allBgs.find(b => b.id === 'default');
             if (!bgData) return;
 
-            var ext = (bgData.file || '').split('.').pop().toLowerCase();
-            if (ext === 'mp4' || ext === 'webm') {
-                mediaContainer.innerHTML = '<video src="images/backgrounds/' + bgData.file + '" autoplay loop muted playsinline></video>';
-            } else {
-                mediaContainer.innerHTML = '<img src="images/backgrounds/' + bgData.file + '">';
-            }
+            // Профиль обновляется часто: тот же фон заново не грузим
+            if (mediaContainer.dataset.bg === bgData.id && mediaContainer.firstElementChild) return;
+            mediaContainer.dataset.bg = bgData.id;
+            mediaContainer.innerHTML = mcBgMedia(bgData.file);
         }
 
         function openBgSystem() {
@@ -1701,13 +1709,7 @@ function closeProfileModal() {
             if (isActive) classNames += ' active-bg';
             if (!isUnlocked) classNames += ' locked';
 
-            var ext = (bg.file || '').split('.').pop().toLowerCase();
-            var mediaHtml = '';
-            if (ext === 'mp4' || ext === 'webm') {
-                mediaHtml = '<video src="images/backgrounds/' + bg.file + '" autoplay loop muted playsinline></video>';
-            } else {
-                mediaHtml = '<img src="images/backgrounds/' + bg.file + '">';
-            }
+            var mediaHtml = mcBgMedia(bg.file);
 
             var html = '<div class="' + classNames + '" onclick="' + (isUnlocked ? 'setBg(\'' + bg.id + '\')' : 'tg.showAlert(\'Этот фон еще не разблокирован в боте!\')') + '">' +
                 mediaHtml +
@@ -1799,7 +1801,25 @@ function closePublicProfile() {
     manageBack();
 }
 
+// Пока чужой профиль грузится, не показываем данные того, кого смотрели до него
+function resetPublicProfile() {
+    var set = function (id, text) { var el = document.getElementById(id); if (el) el.innerText = text; };
+    set('pubName', 'Загрузка…');
+    set('pubTitle', '');
+    ['pubWins', 'pubLosses', 'pubWinrate', 'pubMaxStreak'].forEach(function (id) { set(id, '—'); });
+    document.getElementById('pubUsername').style.display = 'none';
+    document.getElementById('pubAvatar').removeAttribute('src');
+    var frame = document.getElementById('pubAvatarFrame');
+    if (frame) { frame.removeAttribute('src'); frame.style.display = 'none'; }
+    document.getElementById('pubBgMedia').innerHTML = '';
+    document.getElementById('pubFavGrid').innerHTML =
+        '<div class="ps-fav-slot empty">+</div><div class="ps-fav-slot empty">+</div><div class="ps-fav-slot empty">+</div>';
+}
+
+var pubProfileReq = 0;
+
 async function openPublicProfile(targetId) {
+    var req = ++pubProfileReq;
     if (tg.HapticFeedback && tg.HapticFeedback.impactOccurred) tg.HapticFeedback.impactOccurred('light');
 
     // 🔥 ФИКС: Убираем оба мешающих слоя (и список владельцев, и саму карточку), чтобы профиль открылся идеально!
@@ -1812,10 +1832,13 @@ async function openPublicProfile(targetId) {
     document.getElementById('publicProfileScreen').classList.add('open');
     manageBack();
     resetPublicAchBox();
+    resetPublicProfile();
+    document.getElementById('publicProfileScreen').scrollTop = 0;
 
     try {
         var res = await fetch(API_BASE + '/api/public_profile/' + targetId);
         var data = await res.json();
+        if (req !== pubProfileReq) return;   // уже открыли другого игрока
 
         if (data.success) {
             var p = data.profile;
@@ -1871,14 +1894,7 @@ async function openPublicProfile(targetId) {
 
             var mediaContainer = document.getElementById('pubBgMedia');
             var bgData = allBgs.find(b => b.id === p.active_bg) || allBgs.find(b => b.id === 'default');
-            if (bgData) {
-                var ext = (bgData.file || '').split('.').pop().toLowerCase();
-                if (ext === 'mp4' || ext === 'webm') {
-                    mediaContainer.innerHTML = '<video src="images/backgrounds/' + bgData.file + '" autoplay loop muted playsinline></video>';
-                } else {
-                    mediaContainer.innerHTML = '<img src="images/backgrounds/' + bgData.file + '">';
-                }
-            }
+            if (bgData) mediaContainer.innerHTML = mcBgMedia(bgData.file);
 
             var favGrid = document.getElementById('pubFavGrid');
             favGrid.innerHTML = '';
@@ -1889,11 +1905,11 @@ async function openPublicProfile(targetId) {
                 if (cardId && cardId !== 'none') {
                     var card = allCards.find(c => c.id === cardId);
                     if (card) {
-                        favGrid.innerHTML += '<div class="ps-fav-slot" onclick="openModalById(\'' + card.id + '\')" style="border:none; padding:0; cursor:pointer;"><img src="images/' + card.file + '" onerror="this.onerror=null; this.src=\'' + mcCardArt(card.file) + '\'" style="width:100%; height:100%; object-fit:cover; border-radius:14px;"></div>';
+                        favGrid.innerHTML += '<div class="ps-fav-slot" onclick="openModalById(\'' + card.id + '\')" style="border:none; padding:0; cursor:pointer;"><img ' + MCArt.attrs(card) + ' alt="" style="width:100%; height:100%; object-fit:cover; border-radius:14px;"></div>';
                         continue;
                     }
                 }
-                favGrid.innerHTML += '<div class="ps-fav-slot" style="cursor:default; opacity:0.15;">+</div>';
+                favGrid.innerHTML += '<div class="ps-fav-slot empty">+</div>';
             }
 
             loadPublicAchievements(p.id, dispName);
@@ -1903,6 +1919,8 @@ async function openPublicProfile(targetId) {
             closePublicProfile();
         }
     } catch (e) {
+        if (req !== pubProfileReq) return;
+        console.error('openPublicProfile:', e);
         tg.showAlert("Ошибка соединения с сервером");
         closePublicProfile();
     }
@@ -2369,10 +2387,6 @@ async function openPublicProfile(targetId) {
             var glow = getRarityGlowColor(card.rarity);
             var isDivine = (card.rarity || '').includes('Божест');
 
-            // УМНЫЙ ЗАМЕНИТЕЛЬ КАРТИНОК (.jpeg -> .webp)
-            var imgSrc = `images/${card.file}`;
-            var fallbackSrc = imgSrc.replace(/\.jpe?g$/i, '.webp');
-
             // ЛОГИКА ДУБЛИКАТА
             var dupHtml = '';
             var imgClass = '';
@@ -2384,13 +2398,12 @@ async function openPublicProfile(targetId) {
                            </div>`;
             }
 
-            // onerror="this.onerror=null; this.src=..." — если картинки нет, браузер сам подставит .webp
             cardEl.innerHTML = `
                 <div class="rarity-flash" style="background: ${glow}"></div>
                 <div class="summon-card-inner">
                     <div class="summon-card-front" style="background-image: url('images/${backImg}'), linear-gradient(#333, #111);"></div>
                     <div class="summon-card-back">
-                        <img class="${imgClass}" src="${imgSrc}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
+                        <img class="${imgClass}" ${MCArt.attrs(card)} alt="">
                         ${dupHtml}
                     </div>
                 </div>
@@ -2447,9 +2460,6 @@ async function openPublicProfile(targetId) {
                 cardEl.className = 'summon-card landed flipped';
                 cardEl.style.transition = 'none';
 
-                var imgSrc = `images/${card.file}`;
-                var fallbackSrc = imgSrc.replace(/\.jpe?g$/i, '.webp');
-
                 var dupHtml = '';
                 var imgClass = '';
                 if (card.is_dup) {
@@ -2463,7 +2473,7 @@ async function openPublicProfile(targetId) {
                 cardEl.innerHTML = `
                     <div class="summon-card-inner" style="transition: none;">
                         <div class="summon-card-back">
-                            <img class="${imgClass}" src="${imgSrc}" onerror="this.onerror=null; this.src='${fallbackSrc}';">
+                            <img class="${imgClass}" ${MCArt.attrs(card)} alt="">
                             ${dupHtml}
                         </div>
                     </div>
@@ -2530,6 +2540,7 @@ async function openPublicProfile(targetId) {
         packWrapper.addEventListener('touchend', handleLeave);
 // ================= Альбом системы коллекции ==================
 var collActiveUniverse = null;
+var collSignature = '';   // что сейчас нарисовано внутри вселенной
 var universeColors = {
     'Башня Бога': '#f43f5e', // Розово-красный
     'Лукизм': '#f59e0b', // Золотой
@@ -2560,7 +2571,7 @@ function initCollection() {
 
     // Если игрок зашел внутрь конкретной вселенной, не сбрасываем экран
     if (collActiveUniverse) {
-        openUniverseDetail(collActiveUniverse);
+        openUniverseDetail(collActiveUniverse, true);
         return;
     }
 
@@ -2607,15 +2618,25 @@ function initCollection() {
     container.innerHTML = htmlBuffer; // Вставляем 1 раз! Работает со скоростью света.
 }
 
-function openUniverseDetail(uniName) {
-    if (tg.HapticFeedback && tg.HapticFeedback.selectionChanged) tg.HapticFeedback.selectionChanged();
+// silent — тихое обновление цифр после fetchProfile: без вибрации и прокрутки,
+// раскрытые редкости остаются раскрытыми
+function openUniverseDetail(uniName, silent) {
+    if (!silent && tg.HapticFeedback && tg.HapticFeedback.selectionChanged) tg.HapticFeedback.selectionChanged();
+
+    var openSections = silent
+        ? Array.from(document.querySelectorAll('#collDetailRaritiesContainer .coll-rarity-section.open')).map(s => s.dataset.rarity)
+        : [];
 
     collActiveUniverse = uniName;
     document.getElementById('collUniversesView').style.display = 'none';
     document.getElementById('collDetailView').style.display = 'block';
 
+    var signature = uniName + '|' + allCards.length + '|' + userOwnedCards.join(',');
+    if (silent && collSignature === signature) return;
+    collSignature = signature;
+
     // Сброс скролла наверх
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
 
     var ownedSet = new Set(typeof userOwnedCards !== 'undefined' ? userOwnedCards : []);
     var uniCards = allCards.filter(c => c.series === uniName);
@@ -2628,8 +2649,8 @@ function openUniverseDetail(uniName) {
     var headerBox = document.getElementById('collDetailHeaderBox');
     headerBox.innerHTML = `
         <div class="coll-uni-top">
-            <div class="coll-uni-title" style="font-size: 20px;">${uniName}</div>
-            <div class="coll-uni-badge" style="--uni-color: ${uniColor}; padding: 6px 14px; font-size:13px; color:#000;">${totalPct}%</div>
+            <div class="coll-uni-title" style="font-size: 20px;">${mcEsc(uniName)}</div>
+            <div class="coll-uni-badge" style="--uni-color: ${uniColor}; padding: 6px 14px; font-size:13px;">${totalPct}%</div>
         </div>
         <div class="coll-uni-meta" style="margin-top: 12px; color:rgba(255,255,255,0.6);">
             <span>Прогресс архива</span>
@@ -2666,7 +2687,7 @@ function openUniverseDetail(uniName) {
         var rColor = rarityColors[r] || '#fff';
 
         sectionsBuffer += `
-            <div class="coll-rarity-section">
+            <div class="coll-rarity-section${openSections.includes(r) ? ' open' : ''}" data-rarity="${mcEsc(r)}">
                 <div class="coll-rarity-trigger" style="--r-color: ${rColor};" onclick="toggleCollRarity(this)">
                     <div class="coll-rarity-title-txt">${r}</div>
                     <div class="coll-rarity-right-info">
@@ -2680,22 +2701,19 @@ function openUniverseDetail(uniName) {
 
 rCards.forEach(c => {
     var isOwned = ownedSet.has(c.id);
-    var imgSrc = 'images/' + c.file;
-    var fallbackSrc = imgSrc.replace(/\.jpe?g$/i, '.webp');
-
     if (isOwned) {
         sectionsBuffer += `
             <div class="coll-mini-card owned" style="--r-color: ${rColor};" onclick="openModalById('${c.id}')">
-                <img src="${imgSrc}" loading="lazy" onerror="this.onerror=null; this.src='${fallbackSrc}';">
+                <img ${MCArt.attrs(c)} alt="" loading="lazy" decoding="async">
                 <div class="coll-card-check">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="4"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
-                <div class="coll-card-stats-strip">${c.name || ''}</div>
+                <div class="coll-card-stats-strip">${mcEsc(c.name)}</div>
             </div>`;
     } else {
         sectionsBuffer += `
             <div class="coll-mini-card locked">
-                <img src="${imgSrc}" loading="lazy" onerror="this.onerror=null; this.src='${fallbackSrc}';">
+                <img ${MCArt.attrs(c)} alt="" loading="lazy" decoding="async">
             </div>`;
     }
 });
@@ -2815,8 +2833,7 @@ function updateProfileFramesUI(frameId) {
 
     var frameElements = [
         document.getElementById('userAvatarFrame'),
-        document.getElementById('psAvatarFrame'),
-        document.getElementById('pubAvatarFrame')
+        document.getElementById('psAvatarFrame')
     ];
 
     frameElements.forEach(el => {
@@ -3220,9 +3237,8 @@ var MC_SYS = {
 // Балансы в «сыром» виде (на главной они сокращены до 54K)
 var mcBal = { krw: 0, dia: 0, bc: 0, att: 0 };
 function mcSkinImg(file) {
-    return 'images/skins/' + String(file || '').replace(/\.jpg|\.jpeg|\.png/i, '.webp');
+    return 'images/skins/' + MCArt.webp(file);
 }
-function mcCardArt(file) { return 'images/' + String(file || '').replace(/\.jpe?g$/i, '.webp'); }
 function mcRarityColor(rarity) {
     var r = rarity || '';
     if (r.indexOf('Божест') !== -1) return '#a855f7';
@@ -3382,6 +3398,7 @@ function switchTab(tabId, btnElement, opts) {
     mcTabScroll[prevId] = sy;
     var targetY = mcTabScroll[tabId] || 0;
     mcCurrentTab = tabId;
+    manageBack();
 
     document.querySelectorAll('.tab-content').forEach(function (t) {
         if (t !== oldTab && t !== newTab) t.classList.remove('active');
@@ -3451,7 +3468,7 @@ async function openModal(item) {
                 '<button class="modal-media-btn" onclick="openModalFullscreen()">' + MC_ICONS.expand + '<span>Во весь экран</span></button>';
         } else {
             wrap.innerHTML = '<div class="modal-media-frame glow-' + cleanRarity + '">' +
-                '<img src="' + mcSkinImg(item.skinFile) + '" class="modal-img" onclick="openModalFullscreen()" onerror="this.onerror=null; this.src=\'images/default.webp\';">' +
+                '<img src="' + mcSkinImg(item.skinFile) + '" class="modal-img" alt="" onclick="openModalFullscreen()" data-fb="' + MCArt.PLACEHOLDER + '" onerror="mcImgFallback(this)">' +
                 '<div class="modal-skin-tag">' + label + '</div></div>';
             barHtml = '<button class="modal-media-btn" onclick="openModalFullscreen()">' + MC_ICONS.expand + '<span>Во весь экран</span></button>';
         }
@@ -3459,9 +3476,8 @@ async function openModal(item) {
         document.getElementById('modalName').innerText = item.name;
         document.getElementById('modalCount').innerText = '—';
     } else {
-        var fallbackSrc = (item.file || '').replace(/\.jpe?g$/i, '.webp');
         wrap.innerHTML = '<div class="modal-media-frame glow-' + cleanRarity + '">' +
-            '<img src="images/' + fallbackSrc + '" class="modal-img" onclick="openModalFullscreen()"></div>';
+            '<img ' + MCArt.attrs(item) + ' class="modal-img" alt="" onclick="openModalFullscreen()"></div>';
         barHtml = '<button class="modal-media-btn" onclick="openModalFullscreen()">' + MC_ICONS.expand + '<span>Во весь экран</span></button>';
         document.getElementById('modalNameTop').innerText = item.name || '';
         document.getElementById('modalName').innerText = item.name || '';
@@ -3548,7 +3564,7 @@ function openModalFullscreen() {
             onClose: function () { var mv = mcModalVideo(); if (mv && document.getElementById('cardModal').classList.contains('open')) mv.play().catch(function () {}); }
         });
     } else {
-        mcOpenViewer({ kind: 'image', src: mcCardArt(item.file), fallback: 'images/' + item.file, title: item.name, sub: item.rarity || '', color: mcRarityColor(item.rarity) });
+        mcOpenViewer({ kind: 'image', src: MCArt.full(item), fallback: MCArt.PLACEHOLDER, title: item.name, sub: item.rarity || '', color: mcRarityColor(item.rarity) });
     }
 }
 
@@ -3563,6 +3579,7 @@ function mcOpenViewer(o) {
     var ctr = document.getElementById('mvControls');
     var bd = document.getElementById('mvBackdrop');
     if (!ov) return;
+    clearTimeout(mcViewer.timer);   // очистка от прошлого закрытия стёрла бы новый арт
     mcTeardownViewer();
 
     document.getElementById('mvTitle').textContent = o.title || '';
@@ -3671,7 +3688,7 @@ function mcCloseViewer() {
     ov.setAttribute('aria-hidden', 'true');
     var cb = mcViewer.onClose;
     mcViewer.onClose = null;
-    setTimeout(mcTeardownViewer, 260);
+    mcViewer.timer = setTimeout(mcTeardownViewer, 260);
     manageBack();
     if (cb) setTimeout(cb, 50);
 }
@@ -3727,11 +3744,8 @@ function mcOwnersHeader(c) {
     pill.style.setProperty('--r-color', rColor);
     document.getElementById('osCardWrap').style.setProperty('--r-color', rColor);
 
-    var art = mcCardArt(c.file);
-    var img = document.getElementById('osCardImg');
-    img.onerror = function () { this.onerror = null; this.src = 'images/' + (c.file || ''); };
-    img.src = art;
-    document.getElementById('osBackdrop').style.backgroundImage = 'url("' + art + '")';
+    MCArt.apply(document.getElementById('osCardImg'), c);
+    document.getElementById('osBackdrop').style.backgroundImage = 'url("' + MCArt.full(c) + '")';
 
     var spd = c.speed || 0, str = c.strength || 0, intl = c.intellect || 0;
     document.getElementById('osCardStrip').innerText = c.name || '';
@@ -3766,7 +3780,7 @@ function mcOwnersHeader(c) {
         var owned = (userOwnedSkins || []).indexOf(s.card_id + '_' + s.type) !== -1;
         var media = isVideo
             ? mcSkinVideo(s.file, 'os-skin-media', '')
-            : '<img class="os-skin-media" src="' + mcSkinImg(s.file) + '" loading="lazy" onerror="this.onerror=null; this.src=\'images/default.webp\';" alt="">';
+            : '<img class="os-skin-media" src="' + mcSkinImg(s.file) + '" loading="lazy" data-fb="' + MCArt.PLACEHOLDER + '" onerror="mcImgFallback(this)" alt="">';
         return '<button class="os-skin-tile type-' + s.type + '" style="--i:' + i + '" onclick="openSkinViewer(\'' + mcEsc(s.card_id) + '\', \'' + s.type + '\')">' +
             media +
             '<div class="os-skin-shine"></div>' +
@@ -3785,7 +3799,7 @@ function openSkinViewer(cardId, type) {
         kind: type === 'absolute' ? 'video' : 'image',
         file: s.file,
         src: mcSkinImg(s.file),
-        fallback: 'images/default.webp',
+        fallback: MCArt.PLACEHOLDER,
         title: base.name || 'Скин',
         sub: MC_SKIN_LABELS[type] || 'Скин',
         color: mcRarityColor(base.rarity)
@@ -3795,7 +3809,7 @@ function openSkinViewer(cardId, type) {
 function openOwnersCardFullscreen() {
     var c = currentModalCard;
     if (!c) return;
-    mcOpenViewer({ kind: 'image', src: mcCardArt(c.file), fallback: 'images/' + c.file, title: c.name, sub: c.rarity || '', color: mcRarityColor(c.rarity) });
+    mcOpenViewer({ kind: 'image', src: MCArt.full(c), fallback: MCArt.PLACEHOLDER, title: c.name, sub: c.rarity || '', color: mcRarityColor(c.rarity) });
 }
 
 async function openOwnersScreen(page) {
@@ -4493,6 +4507,8 @@ function mcIsDisp(id, v) { var e = document.getElementById(id); return !!(e && e
 var MC_BACK_LAYERS = [
     { open: function () { return typeof isWorkshopOpen === 'function' && isWorkshopOpen(); }, close: function () { workshopBack(); } },
     { open: function () { return mcIsOpen('mediaViewer'); }, close: function () { mcCloseViewer(); } },
+    { open: function () { return mcIsOpen('wheelPrizeOverlay'); }, close: function () { closeWheelPrize(); } },
+    { open: function () { return mcIsOpen('supportSheet'); }, close: function () { closeSupport(); } },
     { open: function () { return mcIsOpen('duelArena'); }, close: function () { closeDuelArena(); } },
     { open: function () { return mcIsOpen('frameShopPreviewSheet'); }, close: function () { closeFrameShopPreview(); } },
     { open: function () { return mcIsOpen('buyAttemptsModal'); }, close: function () { closeBuyAttemptsModal(); } },
@@ -4509,9 +4525,11 @@ var MC_BACK_LAYERS = [
     { open: function () { return mcIsOpen('fullProfileScreen'); }, close: function () { closeProfileModal(); } },
     { open: function () { return mcIsOpen('earnScreen'); }, close: function () { closeEarnModal(); } },
     { open: function () { return mcIsOpen('passScreen'); }, close: function () { closePassModal(); } },
-    { open: function () { return mcIsDisp('collDetailView', 'block'); }, close: function () { backToUniverses(); } },
     { open: function () { return mcIsOpen('tierAnalytic'); }, close: function () { closeTierCard(); } },
-    { open: function () { return mcIsOpen('tierScreen'); }, close: function () { closeTierScreen(); } }
+    { open: function () { return typeof isTierBoardOpen === 'function' && isTierBoardOpen(); }, close: function () { backToTierPicks(); } },
+    { open: function () { return mcIsOpen('tierScreen'); }, close: function () { closeTierScreen(); } },
+    // Раскрытая вселенная — часть вкладки, а не окно поверх: считается, только пока вкладка на экране
+    { open: function () { return mcCurrentTab === 'collection' && mcIsDisp('collDetailView', 'block'); }, close: function () { backToUniverses(); } }
 ];
 
 function mcLayerOpen(l) { try { return !!l.open(); } catch (e) { return false; } }
