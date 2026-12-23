@@ -168,5 +168,19 @@
         "height": 720,
         "price": 9999900,
         "id": "gta6"
+    },
+    {
+        "name": "Miside",
+        "file": "miside.mp4",
+        "width": 1280,
+        "height": 720,
+        "price": 9999900,
+        "id": "miside"
+    },
+    {
+        "name": "Мита",
+        "file": "mita.jpeg",
+        "price": 9999900,
+        "id": "mita"
     }
 ]
