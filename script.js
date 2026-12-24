@@ -27,7 +27,7 @@ function getCardSkill(cardId) {
         //  Открой этот адрес в браузере — должно вернуть {"status":"ok"}.
         //  Если не открывается / другой домен (.ru vs .tech) — меняй ЗДЕСЬ.
         // ============================================================
-        var API_BASE = "https://manhwacard.bothost.tech";
+        var API_BASE = "https://7idmssp6ga.apps.bot-hosting.cloud";
 
         // Подписанные данные Telegram — единственный безопасный способ
         // подтвердить, кто ты. Шлём их на бэкенд в заголовке.
