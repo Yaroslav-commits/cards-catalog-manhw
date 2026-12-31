@@ -69,14 +69,28 @@ function getCardSkill(cardId) {
         var userOwnedSkins = []; // Скины, которые есть у юзера
         var allCards = [];
         var userOwnedCards = [];
+        var adminCards = [];        // id админских карт, приходят с сервера
+        var ownedAdminCards = [];   // какие из них есть у игрока
+
+        // Карты, из которых считаются «Коллекции», «Собрано» и проценты: все, кроме админских.
+        // Сами админские карты в каталоге показываются как обычно.
+        function countedCards() {
+            return adminCards.length ? allCards.filter(c => !adminCards.includes(c.id)) : allCards;
+        }
         var allTitles = [];
         var userUnlockedTitles = [];
-        var userActiveTitle = null; 
+        var userActiveTitle = null;
         var userFavCards = {};
         var allBgs = [];
         var userUnlockedBgs = [];
         var userActiveBg = 'default';
-        
+        var adminBgs = [];   // админские фоны: приходят с сервера, видны только владельцам
+
+        // Фоны для выбора: админский показываем только тому, у кого он есть
+        function pickableBgs() {
+            return allBgs.filter(b => !adminBgs.includes(b.id) || userUnlockedBgs.includes(b.id));
+        }
+
         // Загружаем фоны из bgs.json сразу при старте
         fetch('bgs.json')
             .then(r => r.json())
@@ -85,20 +99,20 @@ function getCardSkill(cardId) {
         var currentDailyDay = 0;
         var canClaimDaily = false;
         var needsRecovery = false; // НОВОЕ
-        var dailyShownThisSession = false; // НОВОЕ (чтобы окно открывалось только 1 раз при входе) 
-        
+        var dailyShownThisSession = false; // НОВОЕ (чтобы окно открывалось только 1 раз при входе)
+
         var DAILY_REWARDS = [
-            {krw: 20000}, {krw: 30000}, {krw: 35000}, {krw: 35000}, {krw: 40000}, 
-            {krw: 40000}, {pack: 'Pack'}, {krw: 45000}, {krw: 45000}, {krw: 50000, dia: 10}, 
-            {krw: 50000}, {krw: 50000}, {krw: 55000}, {pack: 'Pack'}, {krw: 60000}, 
+            {krw: 20000}, {krw: 30000}, {krw: 35000}, {krw: 35000}, {krw: 40000},
+            {krw: 40000}, {pack: 'Pack'}, {krw: 45000}, {krw: 45000}, {krw: 50000, dia: 10},
+            {krw: 50000}, {krw: 50000}, {krw: 55000}, {pack: 'Pack'}, {krw: 60000},
             {krw: 60000}, {krw: 65000}, {krw: 65000}, {krw: 70000}, {krw: 70000, dia: 10},
-            {pack: 'Pack'}, {krw: 75000}, {krw: 75000}, {krw: 80000}, {krw: 85000}, 
+            {pack: 'Pack'}, {krw: 75000}, {krw: 75000}, {krw: 80000}, {krw: 85000},
             {krw: 90000}, {krw: 95000}, {pack: 'Pack'}, {krw: 100000}, {pack: 'Mythic'}
         ];
 
 
         function updateCollectionInfo(visibleCount) {
-            var total = allCards.length || 0;
+            var total = countedCards().length || 0;
             var owned = userOwnedCards.length || 0;
             document.getElementById('catalogTotal').innerText = total + " карт";
             document.getElementById('catalogOwned').innerText = "Собрано " + owned;
@@ -122,6 +136,8 @@ function getCardSkill(cardId) {
                     }
 
                     userOwnedCards = data.owned_cards || [];
+                    adminCards = data.admin_cards || [];
+                    ownedAdminCards = data.owned_admin_cards || [];
                     document.getElementById('valCards').innerText = formatBal(userOwnedCards.length);
 
                     // === НОВОЕ: СИНХРОНИЗАЦИЯ СКИНОВ ===
@@ -183,6 +199,7 @@ function getCardSkill(cardId) {
                     // --- ОБНОВЛЕНИЕ СТАТИСТИКИ, КАРТ И ФОНА ---
                     userFavCards = data.fav_cards || {};
                     userUnlockedBgs = data.unlocked_bgs || [];
+                    adminBgs = data.admin_bgs || [];
                     userActiveBg = data.active_bg || 'default';
                     applyProfileBg();
 
@@ -208,7 +225,7 @@ function getCardSkill(cardId) {
                         dailyText.innerHTML = '<span style="color:#4ade80">✓</span> ' + currentDailyDay + '/30';
                     }
 
-                    updateCollectionInfo(allCards.length);
+                    updateCollectionInfo(countedCards().length);
 
                     if (document.getElementById('passScreen').classList.contains('open')) {
                         renderPassScreen();
@@ -493,7 +510,7 @@ function getCardSkill(cardId) {
                     opt.innerText = s;
                     seriesSelect.appendChild(opt);
                 });
-                updateCollectionInfo(allCards.length);
+                updateCollectionInfo(countedCards().length);
                 updateCards();
             })
             .catch(function(e) {
@@ -641,7 +658,7 @@ function renderCards(cards) {
     if (pagContainer) pagContainer.innerHTML = '';
 
     if (currentCatalogTab === 'cards') {
-        document.getElementById('catalogTotal').innerText = allCards.length + " карт";
+        document.getElementById('catalogTotal').innerText = countedCards().length + " карт";
         document.getElementById('catalogOwned').innerText = "Собрано " + userOwnedCards.length;
     } else {
         document.getElementById('catalogTotal').innerText = allSkins.length + " скинов";
@@ -653,7 +670,7 @@ function renderCards(cards) {
         ? "Найдено " + cards.length
         : (baseReady ? "Ничего не найдено" : "Загрузка...");
 
-    var totalItems = currentCatalogTab === 'cards' ? allCards.length : allSkins.length;
+    var totalItems = currentCatalogTab === 'cards' ? countedCards().length : allSkins.length;
     var ownedItems = currentCatalogTab === 'cards' ? userOwnedCards.length : userOwnedSkins.length;
     document.getElementById('collectionProgress').innerText = totalItems > 0 ? (Math.round((ownedItems / totalItems) * 100) + "%") : "0%";
 
@@ -672,7 +689,7 @@ function renderCards(cards) {
 
     pageCards.forEach(function(item) {
         var cleanRarity = (item.rarity || '').split(' ')[0];
-        var isOwned = item.isSkin ? userOwnedSkins.includes(item.skinIdKey) : userOwnedCards.includes(item.id);
+        var isOwned = item.isSkin ? userOwnedSkins.includes(item.skinIdKey) : (userOwnedCards.includes(item.id) || ownedAdminCards.includes(item.id));
         var hasAnyOwned = item.isSkin ? (userOwnedSkins.length > 0) : (userOwnedCards.length > 0);
 
         var div = document.createElement('div');
@@ -1300,6 +1317,7 @@ function closeProfileModal() {
             allTitles.forEach(function(t) {
                 var isUnlocked = userUnlockedTitles.includes(t.id);
                 var isActive = (userActiveTitle === t.id);
+                if (t.admin && !isUnlocked) return;   // админский титул видит только владелец
 
                 var statusText = isActive ? 'ВЫБРАН ✓' : (isUnlocked ? 'НАДЕТЬ' : 'ЗАКРЫТО 🔒');
                 var classNames = 'title-item';
@@ -1474,7 +1492,7 @@ function closeProfileModal() {
             var searchStr = searchInp ? searchInp.value.toLowerCase() : '';
             var sortType = sortSel ? sortSel.value : 'rarity_desc';
 
-            var uniqueOwnedCardIds = [...new Set(userOwnedCards)];
+            var uniqueOwnedCardIds = [...new Set(userOwnedCards.concat(ownedAdminCards))];
 
             var mappedCards = uniqueOwnedCardIds.map(function(cid, idx) {
                 var cData = allCards.find(c => c.id === cid);
@@ -1660,7 +1678,7 @@ function closeProfileModal() {
             if (tg.HapticFeedback && tg.HapticFeedback.impactOccurred) tg.HapticFeedback.impactOccurred('light');
 
             // Автоматически открываем слайдер на том фоне, который сейчас НАДЕТ на игроке
-            var activeIdx = allBgs.findIndex(b => b.id === userActiveBg);
+            var activeIdx = pickableBgs().findIndex(b => b.id === userActiveBg);
             currentBgPage = activeIdx !== -1 ? activeIdx + 1 : 1;
 
             renderBgs();
@@ -1687,7 +1705,8 @@ function closeProfileModal() {
             if (!container || !allBgs.length) return;
             container.innerHTML = '';
 
-            var totalBgs = allBgs.length;
+            var bgs = pickableBgs();
+            var totalBgs = bgs.length;
 
             // Защита от вылета за границы массива
             if (currentBgPage > totalBgs) currentBgPage = totalBgs;
@@ -1699,7 +1718,7 @@ function closeProfileModal() {
             document.getElementById('bgPageIndicator').innerText = currentBgPage + ' / ' + totalBgs;
 
             // Берем ровно ОДИН фон для текущего слайда
-            var bg = allBgs[currentBgPage - 1];
+            var bg = bgs[currentBgPage - 1];
 
             var isUnlocked = userUnlockedBgs.includes(bg.id) || bg.id === 'default';
             var isActive = (userActiveBg === bg.id);
@@ -2582,7 +2601,7 @@ function initCollection() {
     var uniMap = {};
 
     // Подсчет карт
-    allCards.forEach(c => {
+    countedCards().forEach(c => {
         if (!c.series) return;
         if (!uniMap[c.series]) uniMap[c.series] = { total: 0, owned: 0 };
         uniMap[c.series].total++;
@@ -2631,7 +2650,7 @@ function openUniverseDetail(uniName, silent) {
     document.getElementById('collUniversesView').style.display = 'none';
     document.getElementById('collDetailView').style.display = 'block';
 
-    var signature = uniName + '|' + allCards.length + '|' + userOwnedCards.join(',');
+    var signature = uniName + '|' + countedCards().length + '|' + userOwnedCards.join(',');
     if (silent && collSignature === signature) return;
     collSignature = signature;
 
@@ -2639,7 +2658,7 @@ function openUniverseDetail(uniName, silent) {
     if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
 
     var ownedSet = new Set(typeof userOwnedCards !== 'undefined' ? userOwnedCards : []);
-    var uniCards = allCards.filter(c => c.series === uniName);
+    var uniCards = countedCards().filter(c => c.series === uniName);
     var totalCount = uniCards.length;
     var ownedCount = uniCards.filter(c => ownedSet.has(c.id)).length;
     var totalPct = totalCount > 0 ? Math.round((ownedCount / totalCount) * 100) : 0;
