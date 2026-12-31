@@ -1,5 +1,29 @@
 [
     {
+        "name": "Ким Докча",
+        "rarity": "Легендарная 🔵",
+        "style": "Регрессия и Раскол Небес [🌑 Восстание]",
+        "series": "Всеведущий читатель",
+        "speed": 90,
+        "strength": 90,
+        "intellect": 90,
+        "file": "yarik.webp",
+        "exclusive": true,
+        "id": "yarik"
+    },
+    {
+        "name": "Ю Джунхёк",
+        "rarity": "Легендарная 🔵",
+        "style": "Закладка и Контроль Историй [🌊 Пространство]",
+        "series": "Всеведущий читатель",
+        "speed": 90,
+        "strength": 90,
+        "intellect": 90,
+        "file": "kemki.webp",
+        "exclusive": true,
+        "id": "kemki"
+    },
+    {
         "name": "Безумная Мита",
         "rarity": "Легендарная 🔵",
         "style": "Цифровая резня [🩸 Берсерк]",
